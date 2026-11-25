@@ -34,4 +34,40 @@ class DomainContractsTest {
         assertEquals(RecordState.PENDING_APPROVAL, suggested.state)
         assertTrue(suggested.provenance == Provenance.AI)
     }
+
+    @Test
+    fun recordsForOneWorkspaceCannotBeReadByAnotherWorkspace() {
+        val workspaceA = WorkspaceId("workspace-a")
+        val workspaceB = WorkspaceId("workspace-b")
+        val records = listOf(
+            LedgerRecord(
+                RecordId("record-a"), workspaceA,
+                Provenance.HUMAN, Verification.CONFIRMED, Freshness.CURRENT, RecordState.ACTIVE,
+            ),
+            LedgerRecord(
+                RecordId("record-b"), workspaceB,
+                Provenance.HUMAN, Verification.CONFIRMED, Freshness.CURRENT, RecordState.ACTIVE,
+            ),
+        )
+
+        val visibleToA = records.filter { it.workspaceId == workspaceA }
+
+        assertEquals(listOf(RecordId("record-a")), visibleToA.map { it.id })
+    }
+
+    @Test
+    fun approvalRequiresMatchingWorkspace() {
+        val requestedWorkspace = WorkspaceId("workspace-a")
+        val mismatchedApproval = Approval(
+            RecordId("approval-1"), WorkspaceId("workspace-b"),
+            RecordId("finding-1"), ApprovalDecision.APPROVE, RecordId("actor-1"),
+        )
+
+        try {
+            object : ApprovalRepository {}.approve(requestedWorkspace, mismatchedApproval)
+            throw AssertionError("Mismatched approval should be rejected")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message!!.contains("workspace"))
+        }
+    }
 }

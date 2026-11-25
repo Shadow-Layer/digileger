@@ -31,8 +31,12 @@ data class InferenceResult(val source: InferenceSource, val structuredPayload: S
 
 interface LedgerRepository { fun records(workspaceId: WorkspaceId): List<LedgerRecord> }
 interface AssessmentRepository { fun findings(workspaceId: WorkspaceId): List<Finding> }
-interface ApprovalRepository { fun approve(workspaceId: WorkspaceId, approval: Approval) }
+interface ApprovalRepository {
+    fun approve(workspaceId: WorkspaceId, approval: Approval) {
+        require(approval.workspaceId == workspaceId) { "Approval workspace does not match requested workspace" }
+    }
+}
 interface SynchronizationRepository {
     fun pending(workspaceId: WorkspaceId): List<PendingOperation>
-    fun acknowledge(operationId: OperationId)
+    fun acknowledge(workspaceId: WorkspaceId, operationId: OperationId)
 }
