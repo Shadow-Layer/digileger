@@ -49,10 +49,13 @@ class DomainContractsTest {
                 Provenance.HUMAN, Verification.CONFIRMED, Freshness.CURRENT, RecordState.ACTIVE,
             ),
         )
+        val repository = object : LedgerRepository {
+            override fun records(workspaceId: WorkspaceId): List<LedgerRecord> =
+                records.filter { it.workspaceId == workspaceId }
+        }
 
-        val visibleToA = records.filter { it.workspaceId == workspaceA }
-
-        assertEquals(listOf(RecordId("record-a")), visibleToA.map { it.id })
+        assertEquals(listOf(RecordId("record-a")), repository.records(workspaceA).map { it.id })
+        assertEquals(listOf(RecordId("record-b")), repository.records(workspaceB).map { it.id })
     }
 
     @Test
