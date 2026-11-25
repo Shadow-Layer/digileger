@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DigiLedger"
-include(":app")
+include(":app", ":domain")
