@@ -91,13 +91,11 @@ class RoomLedgerRepository(private val database: LocalDatabase) : LedgerReposito
         database.runInTransaction {
             val ledgerDao = database.ledgerRecordDao()
             val exists = ledgerDao.find(workspaceId.value, recordId.value) != null
-            if (exists) {
-                val isNewOperation = operation?.let {
-                    database.outboxOperationDao().insertIfNew(it.toEntity(operationPayload)) != -1L
-                } ?: true
-                if (isNewOperation) {
-                    deleted = ledgerDao.delete(workspaceId.value, recordId.value) > 0
-                }
+            val isNewOperation = operation?.let {
+                database.outboxOperationDao().insertIfNew(it.toEntity(operationPayload)) != -1L
+            } ?: true
+            if (isNewOperation && exists) {
+                deleted = ledgerDao.delete(workspaceId.value, recordId.value) > 0
             }
         }
         return deleted

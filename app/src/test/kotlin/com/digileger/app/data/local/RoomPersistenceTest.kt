@@ -213,6 +213,36 @@ class RoomPersistenceTest {
     }
 
     @Test
+    fun deletingMissingRecordStillQueuesTheOperation() {
+        val databaseName = "delete-missing-record.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val operation = pendingOperation("delete-missing-operation", workspaceId)
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val repository = RoomLedgerRepository(database)
+
+            assertFalse(
+                repository.delete(
+                    workspaceId = workspaceId,
+                    recordId = RecordId("already-deleted"),
+                    operation = operation,
+                    operationPayload = "delete missing record",
+                ),
+            )
+        }
+
+        withDatabase(databaseName) { reopened ->
+            assertEquals(
+                listOf(operation),
+                RoomSynchronizationRepository(reopened).pending(workspaceId),
+            )
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
     fun updatingWorkspaceAndLedgerPreservesRelatedContinuityAndOutboxRows() {
         val databaseName = "upsert-preserves-relations.db"
         context.deleteDatabase(databaseName)
