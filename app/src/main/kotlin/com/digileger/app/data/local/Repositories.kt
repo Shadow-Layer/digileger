@@ -1,0 +1,237 @@
+package com.digileger.app.data.local
+
+import com.digileger.domain.ContinuityRecord
+import com.digileger.domain.LedgerRecord
+import com.digileger.domain.OperationId
+import com.digileger.domain.PendingOperation
+import com.digileger.domain.RecordId
+import com.digileger.domain.SyncState
+import com.digileger.domain.Workspace
+import com.digileger.domain.WorkspaceId
+import com.digileger.domain.LedgerRepository
+import com.digileger.domain.SynchronizationRepository
+
+data class StoredLedgerRecord(
+    val record: LedgerRecord,
+    val kind: String,
+    val payload: String,
+)
+
+data class StoredContinuityRecord(
+    val record: ContinuityRecord,
+    val payload: String,
+)
+
+data class StoredConflict(
+    val conflictId: RecordId,
+    val workspaceId: WorkspaceId,
+    val recordId: RecordId,
+    val localPayload: String,
+    val remotePayload: String,
+    val occurredAtMillis: Long,
+)
+
+class RoomWorkspaceRepository(private val database: LocalDatabase) {
+    fun save(workspace: Workspace) {
+        database.workspaceDao().upsert(
+            WorkspaceEntity(
+                id = workspace.id.value,
+                name = workspace.name,
+            ),
+        )
+    }
+
+    fun find(workspaceId: WorkspaceId): Workspace? =
+        database.workspaceDao().find(workspaceId.value)?.let {
+            Workspace(WorkspaceId(it.id), it.name)
+        }
+}
+
+class RoomLedgerRepository(private val database: LocalDatabase) : LedgerRepository {
+    override fun records(workspaceId: WorkspaceId): List<LedgerRecord> =
+        database.ledgerRecordDao().records(workspaceId.value).map(LedgerRecordEntity::toDomain)
+
+    fun find(workspaceId: WorkspaceId, recordId: RecordId): StoredLedgerRecord? =
+        database.ledgerRecordDao().find(workspaceId.value, recordId.value)?.let {
+            StoredLedgerRecord(it.toDomain(), it.kind, it.payload)
+        }
+
+    fun save(
+        record: LedgerRecord,
+        kind: String,
+        payload: String,
+        operation: PendingOperation? = null,
+        operationPayload: String = "",
+    ) {
+        require(operation == null || operation.workspaceId == record.workspaceId) {
+            "Record and operation workspace must match"
+        }
+        operation?.requireEnqueueable()
+        database.runInTransaction {
+            val isNewOperation = operation?.let {
+                database.outboxOperationDao().insertIfNew(it.toEntity(operationPayload)) != -1L
+            } ?: true
+            if (isNewOperation) {
+                database.ledgerRecordDao().upsert(record.toEntity(kind, payload))
+            }
+        }
+    }
+
+    fun delete(
+        workspaceId: WorkspaceId,
+        recordId: RecordId,
+        operation: PendingOperation? = null,
+        operationPayload: String = "",
+    ): Boolean {
+        require(operation == null || operation.workspaceId == workspaceId) {
+            "Record and operation workspace must match"
+        }
+        operation?.requireEnqueueable()
+        var deleted = false
+        database.runInTransaction {
+            val ledgerDao = database.ledgerRecordDao()
+            val exists = ledgerDao.find(workspaceId.value, recordId.value) != null
+            if (exists) {
+                val isNewOperation = operation?.let {
+                    database.outboxOperationDao().insertIfNew(it.toEntity(operationPayload)) != -1L
+                } ?: true
+                if (isNewOperation) {
+                    deleted = ledgerDao.delete(workspaceId.value, recordId.value) > 0
+                }
+            }
+        }
+        return deleted
+    }
+}
+
+class RoomContinuityRepository(private val database: LocalDatabase) {
+    fun save(
+        record: ContinuityRecord,
+        payload: String,
+        operation: PendingOperation? = null,
+        operationPayload: String = "",
+    ) {
+        require(operation == null || operation.workspaceId == record.record.workspaceId) {
+            "Continuity record and operation workspace must match"
+        }
+        operation?.requireEnqueueable()
+        database.runInTransaction {
+            val isNewOperation = operation?.let {
+                database.outboxOperationDao().insertIfNew(it.toEntity(operationPayload)) != -1L
+            } ?: true
+            if (isNewOperation) {
+                val ledgerDao = database.ledgerRecordDao()
+                val existing = ledgerDao.find(record.record.workspaceId.value, record.record.id.value)
+                ledgerDao.upsert(
+                    record.record.toEntity(
+                        kind = existing?.kind ?: "continuity",
+                        payload = existing?.payload ?: "",
+                    ),
+                )
+                database.continuityRecordDao().upsert(
+                    ContinuityRecordEntity(
+                        workspaceId = record.record.workspaceId.value,
+                        recordId = record.record.id.value,
+                        lastSynchronizedAtMillis = record.lastSynchronizedAtMillis,
+                        payload = payload,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun reserve(workspaceId: WorkspaceId): List<StoredContinuityRecord> =
+        database.continuityRecordDao().reserve(workspaceId.value).map { row ->
+            StoredContinuityRecord(
+                record = ContinuityRecord(
+                    record = row.record.toDomain(),
+                    lastSynchronizedAtMillis = row.lastSynchronizedAtMillis,
+                ),
+                payload = row.continuityPayload,
+            )
+        }
+}
+
+class RoomSynchronizationRepository(private val database: LocalDatabase) : SynchronizationRepository {
+    override fun pending(workspaceId: WorkspaceId): List<PendingOperation> =
+        database.outboxOperationDao().pending(workspaceId.value).map {
+            PendingOperation(
+                operationId = OperationId(it.operationId),
+                workspaceId = WorkspaceId(it.workspaceId),
+                syncState = it.syncState,
+            )
+        }
+
+    override fun acknowledge(workspaceId: WorkspaceId, operationId: OperationId) {
+        database.outboxOperationDao().acknowledge(workspaceId.value, operationId.value)
+    }
+
+    fun enqueue(operation: PendingOperation, payload: String): Boolean {
+        operation.requireEnqueueable()
+        return database.outboxOperationDao().insertIfNew(operation.toEntity(payload)) != -1L
+    }
+
+    fun operationPayload(operationId: OperationId): String? =
+        database.outboxOperationDao().payload(operationId.value)
+}
+
+class RoomConflictRepository(private val database: LocalDatabase) {
+    fun save(conflict: StoredConflict): Boolean =
+        database.conflictDao().insertIfNew(
+            ConflictEntity(
+                conflictId = conflict.conflictId.value,
+                workspaceId = conflict.workspaceId.value,
+                recordId = conflict.recordId.value,
+                localPayload = conflict.localPayload,
+                remotePayload = conflict.remotePayload,
+                occurredAtMillis = conflict.occurredAtMillis,
+            ),
+        ) != -1L
+
+    fun conflicts(workspaceId: WorkspaceId): List<StoredConflict> =
+        database.conflictDao().conflicts(workspaceId.value).map(ConflictEntity::toDomain)
+
+    fun find(workspaceId: WorkspaceId, conflictId: RecordId): StoredConflict? =
+        database.conflictDao().find(workspaceId.value, conflictId.value)?.toDomain()
+}
+
+private fun LedgerRecord.toEntity(kind: String, payload: String) = LedgerRecordEntity(
+    id = id.value,
+    workspaceId = workspaceId.value,
+    provenance = provenance,
+    verification = verification,
+    freshness = freshness,
+    state = state,
+    kind = kind,
+    payload = payload,
+)
+
+private fun LedgerRecordEntity.toDomain() = LedgerRecord(
+    id = RecordId(id),
+    workspaceId = WorkspaceId(workspaceId),
+    provenance = provenance,
+    verification = verification,
+    freshness = freshness,
+    state = state,
+)
+
+private fun PendingOperation.requireEnqueueable() {
+    require(operationId.value.isNotBlank()) { "Operation identifier must not be blank" }
+    require(syncState == SyncState.PENDING) { "Only pending operations can be enqueued" }
+}
+
+private fun PendingOperation.toEntity(payload: String) = OutboxOperationEntity(
+    operationId = operationId.value,
+    workspaceId = workspaceId.value,
+    syncState = syncState,
+    payload = payload,
+)
+
+private fun ConflictEntity.toDomain() = StoredConflict(
+    conflictId = RecordId(conflictId),
+    workspaceId = WorkspaceId(workspaceId),
+    recordId = RecordId(recordId),
+    localPayload = localPayload,
+    remotePayload = remotePayload,
+    occurredAtMillis = occurredAtMillis,
+)

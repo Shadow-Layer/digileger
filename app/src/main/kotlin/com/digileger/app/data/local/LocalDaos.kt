@@ -1,0 +1,89 @@
+package com.digileger.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+
+@Dao
+interface WorkspaceDao {
+    @Upsert
+    fun upsert(workspace: WorkspaceEntity)
+
+    @Query("SELECT * FROM workspaces WHERE id = :id")
+    fun find(id: String): WorkspaceEntity?
+}
+
+@Dao
+interface LedgerRecordDao {
+    @Upsert
+    fun upsert(record: LedgerRecordEntity)
+
+    @Query("SELECT * FROM ledger_records WHERE workspaceId = :workspaceId ORDER BY id")
+    fun records(workspaceId: String): List<LedgerRecordEntity>
+
+    @Query("SELECT * FROM ledger_records WHERE workspaceId = :workspaceId AND id = :recordId")
+    fun find(workspaceId: String, recordId: String): LedgerRecordEntity?
+
+    @Query("DELETE FROM ledger_records WHERE workspaceId = :workspaceId AND id = :recordId")
+    fun delete(workspaceId: String, recordId: String): Int
+}
+
+@Dao
+interface ContinuityRecordDao {
+    @Upsert
+    fun upsert(record: ContinuityRecordEntity)
+
+    @Query(
+        """
+        SELECT ledger_records.*,
+            continuity_records.last_synchronized_at_millis,
+            continuity_records.payload AS continuity_payload
+        FROM continuity_records
+        INNER JOIN ledger_records
+            ON ledger_records.workspaceId = continuity_records.workspaceId
+            AND ledger_records.id = continuity_records.recordId
+        WHERE continuity_records.workspaceId = :workspaceId
+        ORDER BY continuity_records.recordId
+        """,
+    )
+    fun reserve(workspaceId: String): List<StoredContinuityRow>
+}
+
+@Dao
+interface OutboxOperationDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertIfNew(operation: OutboxOperationEntity): Long
+
+    @Query(
+        "SELECT * FROM outbox_operations WHERE workspaceId = :workspaceId " +
+            "AND sync_state = 'PENDING' ORDER BY operationId",
+    )
+    fun pending(workspaceId: String): List<OutboxOperationEntity>
+
+    @Query(
+        "UPDATE outbox_operations SET sync_state = 'ACKNOWLEDGED' " +
+            "WHERE workspaceId = :workspaceId AND operationId = :operationId " +
+            "AND sync_state = 'PENDING'",
+    )
+    fun acknowledge(workspaceId: String, operationId: String): Int
+
+    @Query("SELECT payload FROM outbox_operations WHERE operationId = :operationId")
+    fun payload(operationId: String): String?
+
+}
+
+@Dao
+interface ConflictDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertIfNew(conflict: ConflictEntity): Long
+
+    @Query("SELECT * FROM sync_conflicts WHERE workspaceId = :workspaceId ORDER BY occurred_at_millis, conflictId")
+    fun conflicts(workspaceId: String): List<ConflictEntity>
+
+    @Query(
+        "SELECT * FROM sync_conflicts WHERE workspaceId = :workspaceId AND conflictId = :conflictId",
+    )
+    fun find(workspaceId: String, conflictId: String): ConflictEntity?
+}

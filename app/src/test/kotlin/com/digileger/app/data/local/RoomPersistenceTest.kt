@@ -1,0 +1,273 @@
+package com.digileger.app.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.digileger.domain.ContinuityRecord
+import com.digileger.domain.Freshness
+import com.digileger.domain.LedgerRecord
+import com.digileger.domain.OperationId
+import com.digileger.domain.PendingOperation
+import com.digileger.domain.Provenance
+import com.digileger.domain.RecordId
+import com.digileger.domain.RecordState
+import com.digileger.domain.SyncState
+import com.digileger.domain.Verification
+import com.digileger.domain.Workspace
+import com.digileger.domain.WorkspaceId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class RoomPersistenceTest {
+    private val context: Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun localRecordsContinuityAndPendingOutboxSurviveDatabaseRestart() {
+        val databaseName = "restart-recovery.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val record = ledgerRecord("service-1", workspaceId)
+        val operation = pendingOperation("operation-1", workspaceId)
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            RoomLedgerRepository(database).save(
+                record = record,
+                kind = "service",
+                payload = """{"name":"Mail"}""",
+                operation = operation,
+                operationPayload = """{"action":"create-service"}""",
+            )
+            RoomContinuityRepository(database).save(
+                ContinuityRecord(record, lastSynchronizedAtMillis = 1_700_000_000_000L),
+                payload = "approved recovery procedure",
+            )
+        }
+
+        withDatabase(databaseName) { reopened ->
+            assertEquals(
+                record,
+                RoomLedgerRepository(reopened).find(workspaceId, record.id)?.record,
+            )
+            assertEquals(
+                """{"name":"Mail"}""",
+                RoomLedgerRepository(reopened).find(workspaceId, record.id)?.payload,
+            )
+            assertEquals(listOf(operation), RoomSynchronizationRepository(reopened).pending(workspaceId))
+            val reserve = RoomContinuityRepository(reopened).reserve(workspaceId).single()
+            assertEquals(record, reserve.record.record)
+            assertEquals(1_700_000_000_000L, reserve.record.lastSynchronizedAtMillis)
+            assertEquals("approved recovery procedure", reserve.payload)
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun acknowledgementClearsPendingOperationAndPreventsRequeue() {
+        val databaseName = "acknowledgement.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val operation = pendingOperation("operation-2", workspaceId)
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val repository = RoomSynchronizationRepository(database)
+            assertTrue(repository.enqueue(operation, "first delivery"))
+            assertEquals(listOf(operation), repository.pending(workspaceId))
+
+            repository.acknowledge(workspaceId, operation.operationId)
+
+            assertTrue(repository.pending(workspaceId).isEmpty())
+            assertFalse(repository.enqueue(operation, "duplicate after acknowledgement"))
+            assertTrue(repository.pending(workspaceId).isEmpty())
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun duplicateStableOperationIdKeepsOriginalPayloadAndSinglePendingEntry() {
+        val databaseName = "duplicate-operation.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val operation = pendingOperation("stable-operation-id", workspaceId)
+        val record = ledgerRecord("service-1", workspaceId)
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val ledgerRepository = RoomLedgerRepository(database)
+            ledgerRepository.save(
+                record,
+                kind = "service",
+                payload = "original record",
+                operation = operation,
+                operationPayload = "original payload",
+            )
+
+            ledgerRepository.save(
+                record.copy(verification = Verification.PROPOSED),
+                kind = "service",
+                payload = "changed duplicate record",
+                operation = operation,
+                operationPayload = "changed duplicate payload",
+            )
+
+            val synchronizationRepository = RoomSynchronizationRepository(database)
+            assertFalse(synchronizationRepository.enqueue(operation, "changed duplicate payload"))
+            assertEquals(record, ledgerRepository.find(workspaceId, record.id)?.record)
+            assertEquals("original record", ledgerRepository.find(workspaceId, record.id)?.payload)
+            assertEquals(listOf(operation), synchronizationRepository.pending(workspaceId))
+            assertEquals("original payload", synchronizationRepository.operationPayload(operation.operationId))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun conflictsArePreservedAndScopedToTheirWorkspace() {
+        val databaseName = "conflicts.db"
+        context.deleteDatabase(databaseName)
+        val workspaceA = WorkspaceId("workspace-a")
+        val workspaceB = WorkspaceId("workspace-b")
+        val conflict = StoredConflict(
+            conflictId = RecordId("conflict-1"),
+            workspaceId = workspaceA,
+            recordId = RecordId("service-1"),
+            localPayload = "local value",
+            remotePayload = "remote value",
+            occurredAtMillis = 1_700_000_000_000L,
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceA, "Acme"))
+            RoomWorkspaceRepository(database).save(Workspace(workspaceB, "Contoso"))
+            val repository = RoomConflictRepository(database)
+            repository.save(conflict)
+
+            assertEquals(listOf(conflict), repository.conflicts(workspaceA))
+            assertTrue(repository.conflicts(workspaceB).isEmpty())
+            assertNotNull(repository.find(workspaceA, conflict.conflictId))
+            assertNull(repository.find(workspaceB, conflict.conflictId))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun ledgerReadsAndDeletesRemainWorkspaceScoped() {
+        val databaseName = "workspace-ownership.db"
+        context.deleteDatabase(databaseName)
+        val workspaceA = WorkspaceId("workspace-a")
+        val workspaceB = WorkspaceId("workspace-b")
+        val recordA = ledgerRecord("service-a", workspaceA)
+        val recordB = ledgerRecord("service-b", workspaceB)
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceA, "Acme"))
+            RoomWorkspaceRepository(database).save(Workspace(workspaceB, "Contoso"))
+            val repository = RoomLedgerRepository(database)
+            repository.save(recordA, kind = "service", payload = "A")
+            repository.save(recordB, kind = "service", payload = "B")
+
+            assertEquals(listOf(recordA), repository.records(workspaceA))
+            assertEquals(listOf(recordB), repository.records(workspaceB))
+            assertFalse(repository.delete(workspaceA, recordB.id))
+            assertNotNull(repository.find(workspaceB, recordB.id))
+            assertTrue(repository.delete(workspaceA, recordA.id))
+            assertNull(repository.find(workspaceA, recordA.id))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun deletingRecordAndQueueingItsOperationSurviveAsOneLocalChange() {
+        val databaseName = "transactional-delete.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val record = ledgerRecord("service-delete", workspaceId)
+        val operation = pendingOperation("delete-operation", workspaceId)
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            RoomLedgerRepository(database).save(record, kind = "service", payload = "service")
+            assertTrue(
+                RoomLedgerRepository(database).delete(
+                    workspaceId = workspaceId,
+                    recordId = record.id,
+                    operation = operation,
+                    operationPayload = "delete service",
+                ),
+            )
+        }
+
+        withDatabase(databaseName) { reopened ->
+            assertNull(RoomLedgerRepository(reopened).find(workspaceId, record.id))
+            assertEquals(listOf(operation), RoomSynchronizationRepository(reopened).pending(workspaceId))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun updatingWorkspaceAndLedgerPreservesRelatedContinuityAndOutboxRows() {
+        val databaseName = "upsert-preserves-relations.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val record = ledgerRecord("service-1", workspaceId)
+        val operation = pendingOperation("operation-1", workspaceId)
+
+        withDatabase(databaseName) { database ->
+            val workspaceRepository = RoomWorkspaceRepository(database)
+            workspaceRepository.save(Workspace(workspaceId, "Acme"))
+            RoomLedgerRepository(database).save(record, kind = "service", payload = "service")
+            RoomContinuityRepository(database).save(
+                ContinuityRecord(record, lastSynchronizedAtMillis = 123L),
+                payload = "procedure",
+            )
+            RoomSynchronizationRepository(database).enqueue(operation, "pending")
+
+            workspaceRepository.save(Workspace(workspaceId, "Acme Ltd"))
+            val updatedRecord = record.copy(freshness = Freshness.STALE)
+            RoomLedgerRepository(database).save(updatedRecord, kind = "service", payload = "updated")
+
+            assertEquals(Workspace(workspaceId, "Acme Ltd"), workspaceRepository.find(workspaceId))
+            assertEquals(updatedRecord, RoomLedgerRepository(database).find(workspaceId, record.id)?.record)
+            assertEquals(1, RoomContinuityRepository(database).reserve(workspaceId).size)
+            assertEquals(listOf(operation), RoomSynchronizationRepository(database).pending(workspaceId))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    private fun withDatabase(name: String, block: (LocalDatabase) -> Unit) {
+        val database = database(name)
+        try {
+            block(database)
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun database(name: String): LocalDatabase =
+        Room.databaseBuilder(context, LocalDatabase::class.java, name)
+            .allowMainThreadQueries()
+            .build()
+
+    private fun ledgerRecord(id: String, workspaceId: WorkspaceId) = LedgerRecord(
+        id = RecordId(id),
+        workspaceId = workspaceId,
+        provenance = Provenance.HUMAN,
+        verification = Verification.CONFIRMED,
+        freshness = Freshness.CURRENT,
+        state = RecordState.ACTIVE,
+    )
+
+    private fun pendingOperation(id: String, workspaceId: WorkspaceId) = PendingOperation(
+        operationId = OperationId(id),
+        workspaceId = workspaceId,
+        syncState = SyncState.PENDING,
+    )
+}
