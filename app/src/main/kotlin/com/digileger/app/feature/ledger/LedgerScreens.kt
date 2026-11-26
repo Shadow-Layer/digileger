@@ -331,12 +331,41 @@ fun LedgerEntryDetailScreen(
                 }
             }
             item {
+                Text("Referenced by", style = MaterialTheme.typography.titleMedium)
+                val referencingEntries = referencedByEntries(entry, state.entries)
+                if (referencingEntries.isEmpty()) {
+                    Text("No records reference this one.")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        referencingEntries.forEach { referencing ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    onRelatedEntry(referencing.record.id)
+                                },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(referencing.name)
+                                    Text(
+                                        referencing.category.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
                 Text(
                     "Information was entered by a person. Review its source and accuracy before relying on it.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
+
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -507,3 +536,6 @@ private fun StatusBadge(label: String, tone: StatusTone) {
         Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
+
+internal fun referencedByEntries(entry: LedgerEntry, entries: List<LedgerEntry>): List<LedgerEntry> =
+    entries.filter { it.record.id != entry.record.id && entry.record.id in it.relatedRecordIds }

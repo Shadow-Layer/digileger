@@ -90,14 +90,16 @@ class LedgerViewModel(
         relatedRecordIds: Set<RecordId> = emptySet(),
     ): Boolean = createEntry(category, name, notes, relatedRecordIds, unknown = false)
 
-    fun createUnknownEntry(category: LedgerCategory): Boolean =
-        createEntry(
-            category = category,
-            name = "Unknown ${category.label.lowercase()}",
-            notes = "",
+    fun createUnknownEntry(category: LedgerCategory): Boolean {
+        val isUnknownDependency = category == LedgerCategory.DEPENDENCY
+        return createEntry(
+            category = if (isUnknownDependency) LedgerCategory.READINESS else category,
+            name = if (isUnknownDependency) "Unknown dependency" else "Unknown ${category.label.lowercase()}",
+            notes = if (isUnknownDependency) "The related dependency has not been identified." else "",
             relatedRecordIds = emptySet(),
             unknown = true,
         )
+    }
 
     fun updateEntry(entry: LedgerEntry): Boolean {
         val workspace = mutableState.value.workspace ?: return showError("Choose a workspace first")

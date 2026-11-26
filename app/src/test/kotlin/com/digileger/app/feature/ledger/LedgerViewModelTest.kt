@@ -86,6 +86,26 @@ class LedgerViewModelTest {
     }
 
     @Test
+    fun unknownDependencyIsRecordedAsReadinessNoteRatherThanRelationship() {
+        val workspace = Workspace(WorkspaceId("workspace-a"), "Acme")
+        val viewModel = LedgerViewModel(
+            FakeWorkspaceRepository(mutableListOf(workspace)),
+            FakeLedgerWorkflowRepository(),
+            directExecutor,
+            directExecutor,
+        )
+
+        viewModel.refresh()
+        assertTrue(viewModel.createUnknownEntry(LedgerCategory.DEPENDENCY))
+
+        val unknownDependency = viewModel.state.value.entries.single()
+        assertEquals(LedgerCategory.READINESS, unknownDependency.category)
+        assertTrue(unknownDependency.notes.isNotBlank())
+        assertTrue(unknownDependency.relatedRecordIds.isEmpty())
+        assertEquals(Verification.UNKNOWN, unknownDependency.record.verification)
+    }
+
+    @Test
     fun dependencyDiscoveryRequiresAnExistingRelatedRecord() {
         val workspace = Workspace(WorkspaceId("workspace-a"), "Acme")
         val viewModel = LedgerViewModel(
@@ -114,6 +134,32 @@ class LedgerViewModelTest {
             setOf(target),
             viewModel.state.value.entries.last().relatedRecordIds,
         )
+    }
+
+    @Test
+    fun recordDetailListsEntriesThatReferenceTheSelectedRecord() {
+        val workspace = Workspace(WorkspaceId("workspace-a"), "Acme")
+        val viewModel = LedgerViewModel(
+            FakeWorkspaceRepository(mutableListOf(workspace)),
+            FakeLedgerWorkflowRepository(),
+            directExecutor,
+            directExecutor,
+        )
+
+        viewModel.refresh()
+        assertTrue(viewModel.createEntry(LedgerCategory.SERVICE, "Mail host"))
+        val target = viewModel.state.value.entries.single()
+        assertTrue(
+            viewModel.createEntry(
+                LedgerCategory.DEPENDENCY,
+                "Email service depends on mail host",
+                relatedRecordIds = setOf(target.record.id),
+            ),
+        )
+
+        val detailReferences = referencedByEntries(target, viewModel.state.value.entries)
+
+        assertEquals(listOf("Email service depends on mail host"), detailReferences.map { it.name })
     }
 
     @Test

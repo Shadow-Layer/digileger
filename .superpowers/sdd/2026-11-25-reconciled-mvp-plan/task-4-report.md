@@ -34,3 +34,26 @@ All 18 unit tests passed (9 Room persistence, 5 ledger ViewModel, and 4 domain t
 ## Commit
 
 This report is included with the Task 4 changes; the commit identifier is provided in the task completion summary.
+
+## Review-Fix Round
+
+### Changes
+
+- Unknown dependency actions now create an explicit unknown `READINESS` note stating that the related dependency has not been identified. They do not create a `DEPENDENCY` entry or relationship edge.
+- Record detail now includes a clickable “Referenced by” section listing entries whose `relatedRecordIds` contain the selected record.
+- Added focused ViewModel/detail relationship tests covering the readiness note, absence of dependency edges, and incoming references.
+
+### Tests and Result
+
+Ran with JDK 21.0.13.1+2 (`/home/tea/.local/android-toolchain/jdk-21.0.13.1+2`) and Android SDK (`/home/tea/.local/android-sdk`):
+
+```text
+./gradlew :app:testDebugUnitTest :domain:test assembleDebug
+BUILD SUCCESSFUL
+```
+
+All 20 unit tests passed: 9 Room persistence, 7 ledger ViewModel, and 4 domain tests. Debug APK assembly passed. `git diff --check` passed.
+
+### Concern
+
+There is no Compose UI test harness configured, so the incoming-reference presentation is covered through its pure entry-selection helper and the UI remains exercised only by compilation/build.
