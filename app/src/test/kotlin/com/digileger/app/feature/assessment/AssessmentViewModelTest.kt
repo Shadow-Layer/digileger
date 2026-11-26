@@ -128,6 +128,9 @@ private class MemoryAssessmentStore :
         approve(workspaceId, approval)
         save(recommendation)
     }
+
+    override fun approvals(workspaceId: WorkspaceId): List<Approval> =
+        approvals.filter { it.workspaceId == workspaceId }
 }
 
 private class MemoryLedgerRepository : LedgerWorkflowRepository {

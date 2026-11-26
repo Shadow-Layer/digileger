@@ -107,6 +107,9 @@ interface AssessmentDao {
 
     @Query("SELECT * FROM assessment_findings WHERE workspaceId = :workspaceId ORDER BY id")
     fun findings(workspaceId: String): List<AssessmentFindingEntity>
+
+    @Query("SELECT * FROM assessment_findings WHERE workspaceId = :workspaceId AND id = :id")
+    fun findFinding(workspaceId: String, id: String): AssessmentFindingEntity?
 }
 
 @Dao

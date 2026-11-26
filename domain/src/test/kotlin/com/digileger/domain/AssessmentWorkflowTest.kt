@@ -163,17 +163,49 @@ class AssessmentWorkflowTest {
         val proposed = recommendation("proposed", RecommendationStatus.PROPOSED)
         val deferred = recommendation("deferred", RecommendationStatus.DEFERRED)
         val rejected = recommendation("rejected", RecommendationStatus.REJECTED)
+        val approval = Approval(
+            id = RecordId("approval-approved"),
+            workspaceId = workspaceId,
+            targetId = approved.record.id,
+            decision = ApprovalDecision.APPROVE,
+            actorId = RecordId("human-1"),
+        )
 
         val document = ImplementationDocumentGenerator.generate(
             title = "Acme implementation plan",
             recommendations = listOf(approved, proposed, deferred, rejected),
             findings = emptyList(),
+            approvals = listOf(approval),
         )
 
         assertTrue(document.contains("approved"))
         assertFalse(document.contains("proposed"))
         assertFalse(document.contains("deferred"))
         assertFalse(document.contains("rejected"))
+    }
+
+    @Test
+    fun generatedDocumentRequiresMatchingHumanApprovalHistory() {
+        val unaudited = recommendation("unaudited", RecommendationStatus.APPROVED)
+        val audited = recommendation("audited", RecommendationStatus.APPROVED)
+        val approval = Approval(
+            id = RecordId("approval-audited"),
+            workspaceId = workspaceId,
+            targetId = audited.record.id,
+            decision = ApprovalDecision.APPROVE,
+            actorId = RecordId("human-1"),
+            actorKind = ApprovalActorKind.HUMAN,
+        )
+
+        val document = ImplementationDocumentGenerator.generate(
+            title = "Acme implementation plan",
+            recommendations = listOf(unaudited, audited),
+            findings = emptyList(),
+            approvals = listOf(approval),
+        )
+
+        assertFalse(document.contains("unaudited"))
+        assertTrue(document.contains("audited"))
     }
 
     @Test
@@ -199,6 +231,15 @@ class AssessmentWorkflowTest {
             title = "Acme plan",
             recommendations = listOf(approved),
             findings = listOf(finding),
+            approvals = listOf(
+                Approval(
+                    id = RecordId("approval-1"),
+                    workspaceId = workspaceId,
+                    targetId = approved.record.id,
+                    decision = ApprovalDecision.APPROVE,
+                    actorId = RecordId("human-1"),
+                ),
+            ),
         )
 
         assertTrue(document.contains("ledger-evidence-not-found"))

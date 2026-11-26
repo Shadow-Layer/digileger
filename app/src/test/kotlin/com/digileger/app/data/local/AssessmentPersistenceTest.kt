@@ -108,10 +108,75 @@ class AssessmentPersistenceTest {
                 title = assessment.title,
                 recommendations = recommendations.recommendations(workspaceA),
                 findings = assessments.findings(workspaceA),
+                approvals = recommendations.approvals(workspaceA),
             )
             assertTrue(document.contains("missing-evidence · MISSING"))
             assertTrue(document.contains("unknown-ledger-record"))
             assertTrue(document.contains("Recovery owner has not been identified."))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun recommendationCannotLinkFindingFromAnotherWorkspace() {
+        val databaseName = "cross-workspace-finding.db"
+        context.deleteDatabase(databaseName)
+        val workspaceA = WorkspaceId("workspace-a")
+        val workspaceB = WorkspaceId("workspace-b")
+        val assessmentA = Assessment(RecordId("assessment-a"), workspaceA, "Assessment A", 1L)
+        val assessmentB = Assessment(RecordId("assessment-b"), workspaceB, "Assessment B", 2L)
+        val findingB = Finding(
+            record = record("finding-b", workspaceB, RecordState.ACTIVE),
+            evidenceIds = emptyList(),
+            title = "Finding in workspace B",
+            assessmentId = assessmentB.id,
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).apply {
+                save(Workspace(workspaceA, "Acme"))
+                save(Workspace(workspaceB, "Contoso"))
+            }
+            RoomAssessmentRepository(database).apply {
+                saveAssessment(assessmentA)
+                saveAssessment(assessmentB)
+                saveFinding(findingB)
+            }
+            assertRejected {
+                RoomRecommendationRepository(database).save(
+                    recommendation(workspaceA, assessmentA.id, findingB.record.id),
+                )
+            }
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun recommendationCannotLinkFindingFromAnotherAssessment() {
+        val databaseName = "cross-assessment-finding.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val assessmentA = Assessment(RecordId("assessment-a"), workspaceId, "Assessment A", 1L)
+        val assessmentB = Assessment(RecordId("assessment-b"), workspaceId, "Assessment B", 2L)
+        val findingB = Finding(
+            record = record("finding-b", workspaceId, RecordState.ACTIVE),
+            evidenceIds = emptyList(),
+            title = "Finding in assessment B",
+            assessmentId = assessmentB.id,
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            RoomAssessmentRepository(database).apply {
+                saveAssessment(assessmentA)
+                saveAssessment(assessmentB)
+                saveFinding(findingB)
+            }
+            assertRejected {
+                RoomRecommendationRepository(database).save(
+                    recommendation(workspaceId, assessmentA.id, findingB.record.id),
+                )
+            }
         }
         context.deleteDatabase(databaseName)
     }
@@ -248,4 +313,26 @@ class AssessmentPersistenceTest {
         freshness = Freshness.UNKNOWN,
         state = state,
     )
+
+    private fun recommendation(
+        workspaceId: WorkspaceId,
+        assessmentId: RecordId,
+        findingId: RecordId,
+    ) = Recommendation(
+        record = record("recommendation-${findingId.value}", workspaceId, RecordState.PENDING_APPROVAL),
+        findingIds = listOf(findingId),
+        decision = null,
+        title = "Recommendation",
+        status = RecommendationStatus.PROPOSED,
+        assessmentId = assessmentId,
+    )
+
+    private fun assertRejected(block: () -> Unit) {
+        try {
+            block()
+            throw AssertionError("Invalid recommendation finding links should be rejected")
+        } catch (_: IllegalArgumentException) {
+            Unit
+        }
+    }
 }

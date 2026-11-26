@@ -68,8 +68,22 @@ class RoomRecommendationRepository(
                 recommendation.decision == null &&
                 recommendation.record.state == RecordState.PENDING_APPROVAL,
         ) { "Only proposed recommendations can be created" }
-        val inserted = database.recommendationDao().insertIfNew(recommendation.toEntity())
-        check(inserted != -1L) { "Recommendation already exists; use the review workflow to change it" }
+        val assessmentId = recommendation.assessmentId?.value
+        database.runInTransaction {
+            recommendation.findingIds.forEach { findingId ->
+                val finding = database.assessmentDao().findFinding(
+                    recommendation.record.workspaceId.value,
+                    findingId.value,
+                ) ?: throw IllegalArgumentException("Recommendation findings must belong to this workspace")
+                if (assessmentId != null) {
+                    require(finding.assessmentId == assessmentId) {
+                        "Recommendation findings must belong to this assessment"
+                    }
+                }
+            }
+            val inserted = database.recommendationDao().insertIfNew(recommendation.toEntity())
+            check(inserted != -1L) { "Recommendation already exists; use the review workflow to change it" }
+        }
     }
 
     override fun approve(workspaceId: WorkspaceId, approval: Approval) {

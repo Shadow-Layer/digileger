@@ -3,6 +3,7 @@ package com.digileger.app.feature.assessment
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.ViewModel
+import com.digileger.domain.Approval
 import com.digileger.domain.ApprovalActor
 import com.digileger.domain.ApprovalActorKind
 import com.digileger.domain.ApprovalDecision
@@ -40,6 +41,7 @@ data class AssessmentUiState(
     val activeAssessment: Assessment? = null,
     val findings: List<Finding> = emptyList(),
     val recommendations: List<Recommendation> = emptyList(),
+    val approvals: List<Approval> = emptyList(),
     val document: String? = null,
     val loading: Boolean = false,
     val errorMessage: String? = null,
@@ -49,7 +51,7 @@ data class AssessmentUiState(
 class AssessmentViewModel(
     private val assessmentRepository: AssessmentRepository,
     private val recommendationRepository: RecommendationRepository,
-    approvalRepository: ApprovalRepository,
+    private val approvalRepository: ApprovalRepository,
     private val ledgerRepository: LedgerWorkflowRepository,
     approverAuthorizer: ApproverAuthorizer,
     private val actorProvider: (WorkspaceId) -> ApprovalActor = { workspaceId ->
@@ -232,6 +234,7 @@ class AssessmentViewModel(
             title = "${assessment.title} · Implementation plan",
             recommendations = mutableState.value.recommendations,
             findings = mutableState.value.findings,
+            approvals = mutableState.value.approvals,
         )
         mutableState.value = mutableState.value.copy(document = document)
         return document
@@ -256,12 +259,15 @@ class AssessmentViewModel(
             .filter { it.assessmentId == assessment?.id }
         val recommendations = recommendationRepository.recommendations(workspaceId)
             .filter { it.assessmentId == assessment?.id }
+        val approvals = approvalRepository.approvals(workspaceId)
+            .filter { approval -> recommendations.any { it.record.id == approval.targetId } }
         return AssessmentUiState(
             workspaceId = workspaceId,
             assessments = assessments,
             activeAssessment = assessment,
             findings = findings,
             recommendations = recommendations,
+            approvals = approvals,
             loading = false,
             noticeMessage = notice,
         )

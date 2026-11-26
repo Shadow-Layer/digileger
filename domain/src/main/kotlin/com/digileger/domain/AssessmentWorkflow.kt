@@ -70,6 +70,7 @@ object ImplementationDocumentGenerator {
         title: String,
         recommendations: List<Recommendation>,
         findings: List<Finding>,
+        approvals: List<Approval>,
     ): String = buildString {
         appendLine(title.trim().ifBlank { "Implementation plan" })
         appendLine()
@@ -78,7 +79,13 @@ object ImplementationDocumentGenerator {
             .filter {
                 it.status == RecommendationStatus.APPROVED &&
                     it.decision == ApprovalDecision.APPROVE &&
-                    it.record.state == RecordState.APPROVED
+                    it.record.state == RecordState.APPROVED &&
+                    approvals.any { approval ->
+                        approval.workspaceId == it.record.workspaceId &&
+                            approval.targetId == it.record.id &&
+                            approval.decision == it.decision &&
+                            approval.actorKind == ApprovalActorKind.HUMAN
+                    }
             }
             .sortedBy { it.record.id.value }
         if (approved.isEmpty()) {
