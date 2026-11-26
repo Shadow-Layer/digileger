@@ -106,7 +106,7 @@ Task 5: complete (commits b7fde40..a56f07d, tests: env JAVA_HOME=/home/tea/.loca
 - report: `.superpowers/sdd/2026-11-25-reconciled-mvp-plan/task-7-report.md`
 
 ## Task 9
-- status: implementation complete; commit and final task-done verification pending
+- status: complete
 - TDD: emulator authorization tests failed for member/provider access against the deny-all rules; application policy tests failed to compile before their production contracts existed
 - implementation: deny-by-default membership/provider-grant/sync-operation rules, immutable payload validation, Firebase Email/Password sign-in, worker-side workspace authorization, debug/release App Check providers, emulator tests, and setup documentation
 - validation: Firestore emulator rules 7/7; app tests 42/42; domain tests 30/30; debug and release builds passed; `git diff --check` passed
@@ -115,4 +115,14 @@ Task 5: complete (commits b7fde40..a56f07d, tests: env JAVA_HOME=/home/tea/.loca
 - Ruling: retain Node 20-compatible Firebase tooling despite full-audit advisories in development-only dependencies — npm's suggested direct fixes require major downgrades and production npm dependencies are absent — cost if wrong: developers using Firebase tooling remain exposed to reported advisories
 - limitations: no configured Firebase project to verify live Auth, deployed rules, Firestore delivery, or App Check enforcement; emulator does not enforce App Check. Full npm audit reports 21 dev-only advisories (5 high, 16 moderate, 0 critical); `npm audit --omit=dev` reports none
 - report: `.superpowers/sdd/2026-11-25-reconciled-mvp-plan/task-9-report.md`
-Task 9: complete (commits ce9bca0..8187fe0, tests: bash -c 'npm run test:rules && JAVA_HOME=/home/tea/.local/android-toolchain/jdk-21.0.13.1+2 ANDROID_HOME=/home/tea/.local/android-sdk PATH=/home/tea/.local/android-toolchain/jdk-21.0.13.1+2/bin:$PATH ./gradlew :app:testDebugUnitTest :domain:test :app:assembleDebug :app:assembleRelease' → 105 actionable tasks: 1 executed, 104 up-to-date)
+Task 9: complete (implementation `8187fe0`, ledger `07d6573`; Firestore rules 7/7, app 42/42, domain 30/30, debug and release builds passed)
+
+## Task 10
+- status: automated acceptance and verification complete; device/live-service acceptance remains unverified
+- implementation: added Room/domain integrated fictional Outlook disruption scenario and user-facing evidence index/demo instructions
+- validation: targeted Outlook acceptance passed; full Gradle validation passed with 43 app tests and 30 domain tests, debug/release lint, and debug/release builds; Firestore rules emulator passed 7/7; `git diff --check` passed
+- lint: 69 debug and 47 release warning entries, all warnings; version/dependency catalog recommendations, manifest data-extraction rules, Kapt/KSP recommendation, and missing application icon
+- architecture review: no new interface or dependency changes; local approval is still attributed to `local-human`, not bound to Firebase Auth UID
+- limitations: no Android device/emulator, no Firebase project/configuration, no live Outlook integration; physical airplane mode, UI E2E, live Auth/Firestore/App Check, and strict on-device AI runtime remain unverified
+- independent review: direct review performed; delegated Traycer review unavailable because Traycer provider was disabled
+- evidence: `docs/acceptance/reconciled-mvp-evidence.md`
