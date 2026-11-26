@@ -21,11 +21,13 @@ import com.digileger.app.feature.continuity.ContinuityScreen
 import com.digileger.app.feature.continuity.ContinuityViewModel
 import com.digileger.app.feature.assessment.AssessmentScreen
 import com.digileger.app.feature.assessment.AssessmentViewModel
+import com.digileger.app.data.sync.OutboxSyncScheduler
 import com.digileger.domain.LedgerCategory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OutboxSyncScheduler.schedule(this)
         val viewModel = ViewModelProvider(
             this,
             (application as DigiLedgerApplication).ledgerViewModelFactory,

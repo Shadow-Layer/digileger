@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.digileger.domain.ContinuityRecord
+import com.digileger.domain.ApprovalActor
+import com.digileger.domain.ApprovalActorKind
 import com.digileger.domain.Freshness
 import com.digileger.domain.LedgerCategory
 import com.digileger.domain.LedgerEntry
@@ -12,12 +14,17 @@ import com.digileger.domain.LedgerWorkflowRepository
 import com.digileger.domain.OperationId
 import com.digileger.domain.PendingOperation
 import com.digileger.domain.Provenance
+import com.digileger.domain.ReconcileConflictUseCase
+import com.digileger.domain.ReconciliationDecision
 import com.digileger.domain.RecordId
 import com.digileger.domain.RecordState
 import com.digileger.domain.SyncState
+import com.digileger.domain.SyncConflict
 import com.digileger.domain.Verification
 import com.digileger.domain.Workspace
 import com.digileger.domain.WorkspaceId
+import com.digileger.domain.ApproverAuthorizer
+import com.digileger.app.data.sync.operationRecordIdFromPayload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -285,6 +292,73 @@ class RoomPersistenceTest {
     }
 
     @Test
+    fun persistedReconciliationKeepsBothPayloadsAndRequiresARecordedHumanChoice() {
+        val databaseName = "reconciliation-evidence.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val operation = pendingOperation("conflicting-operation", workspaceId)
+        val conflict = SyncConflict(
+            conflictId = RecordId("sync-conflict-${operation.operationId.value}"),
+            workspaceId = workspaceId,
+            recordId = RecordId("service-1"),
+            localPayload = "local value",
+            remotePayload = "remote value",
+            occurredAtMillis = 123L,
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val synchronizationRepository = RoomSynchronizationRepository(database)
+            assertTrue(synchronizationRepository.enqueue(operation, conflict.localPayload))
+            assertTrue(
+                synchronizationRepository.preserveConflict(
+                    workspaceId,
+                    operation.operationId,
+                    conflict,
+                ),
+            )
+            assertTrue(synchronizationRepository.pending(workspaceId).isEmpty())
+        }
+
+        withDatabase(databaseName) { reopened ->
+            val conflicts = RoomConflictRepository(reopened)
+            val authorizer = ApproverAuthorizer { actor, workspace ->
+                actor.kind == ApprovalActorKind.HUMAN && actor.workspaceId == workspace
+            }
+            val result = ReconcileConflictUseCase(
+                RoomReconciliationRepository(reopened),
+                authorizer,
+                clock = { 456L },
+            ).execute(
+                workspaceId = workspaceId,
+                conflictId = conflict.conflictId,
+                actor = ApprovalActor(RecordId("human-1"), workspaceId, ApprovalActorKind.HUMAN),
+                decision = ReconciliationDecision.ACCEPT_REMOTE,
+            )
+
+            val stored = conflicts.find(workspaceId, conflict.conflictId)!!
+            assertEquals(ReconciliationDecision.ACCEPT_REMOTE, result.resolution)
+            assertEquals("local value", stored.localPayload)
+            assertEquals("remote value", stored.remotePayload)
+            assertEquals(ReconciliationDecision.ACCEPT_REMOTE, stored.resolution)
+            assertEquals(RecordId("human-1"), stored.resolvedBy)
+            assertEquals(456L, stored.resolvedAtMillis)
+            val synchronizationRepository = RoomSynchronizationRepository(reopened)
+            val resolutionOperation = synchronizationRepository.pending(workspaceId).single()
+            assertEquals(
+                OperationId("reconcile-${conflict.conflictId.value}-accept_remote"),
+                resolutionOperation.operationId,
+            )
+            assertTrue(
+                synchronizationRepository.operationPayload(resolutionOperation.operationId)
+                    .orEmpty()
+                    .contains("ACCEPT_REMOTE"),
+            )
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
     fun guidedLedgerEntriesRoundTripDetailsAndRelationshipsThroughRoom() {
         val databaseName = "guided-ledger-entries.db"
         context.deleteDatabase(databaseName)
@@ -305,6 +379,157 @@ class RoomPersistenceTest {
 
             assertEquals(listOf(dependency), repository.entries(workspaceId))
             assertTrue(RoomWorkspaceRepository(database).workspaces().contains(Workspace(workspaceId, "Acme")))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun savingWorkflowLedgerEntryAtomicallyQueuesPayloadWithItsRecordId() {
+        val databaseName = "ledger-save-outbox.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val entry = LedgerEntry(
+            record = ledgerRecord("service-outbox", workspaceId),
+            category = LedgerCategory.SERVICE,
+            name = "Mail",
+            notes = "Customer communications",
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val ledgerRepository = RoomLedgerRepository(database)
+            ledgerRepository.save(entry)
+
+            val outbox = RoomSynchronizationRepository(database)
+            val operation = outbox.pending(workspaceId).single()
+            val payload = outbox.operationPayload(operation.operationId)!!
+
+            assertEquals(RecordId("service-outbox"), operationRecordIdFromPayload(payload))
+            assertEquals(listOf(entry), ledgerRepository.entries(workspaceId))
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun acceptingRemoteLedgerConflictAppliesRemoteEntryAtomically() {
+        val databaseName = "accept-remote-ledger.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val localEntry = LedgerEntry(
+            ledgerRecord("service-conflict", workspaceId),
+            LedgerCategory.SERVICE,
+            "Local mail",
+            "Local recovery notes",
+        )
+        val remoteEntry = localEntry.copy(
+            name = "Remote mail",
+            notes = "Remote recovery procedure",
+        )
+        val conflict = SyncConflict(
+            conflictId = RecordId("conflict-ledger-entry"),
+            workspaceId = workspaceId,
+            recordId = localEntry.record.id,
+            localPayload = LedgerEntryPayload.encode(localEntry),
+            remotePayload = LedgerEntryPayload.encode(remoteEntry),
+            occurredAtMillis = 123L,
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val ledgerRepository = RoomLedgerRepository(database)
+            ledgerRepository.save(
+                localEntry.record,
+                kind = localEntry.category.storageKey,
+                payload = LedgerEntryPayload.encode(localEntry),
+            )
+            val synchronizationRepository = RoomSynchronizationRepository(database)
+            val conflictedOperation = pendingOperation("conflicting-ledger-operation", workspaceId)
+            assertTrue(synchronizationRepository.enqueue(conflictedOperation, conflict.localPayload))
+            assertTrue(
+                synchronizationRepository.preserveConflict(
+                    workspaceId,
+                    conflictedOperation.operationId,
+                    conflict,
+                ),
+            )
+            val authorizer = ApproverAuthorizer { actor, workspace ->
+                actor.kind == ApprovalActorKind.HUMAN && actor.workspaceId == workspace
+            }
+
+            ReconcileConflictUseCase(
+                RoomReconciliationRepository(database),
+                authorizer,
+                clock = { 456L },
+            ).execute(
+                workspaceId,
+                conflict.conflictId,
+                ApprovalActor(RecordId("human-1"), workspaceId, ApprovalActorKind.HUMAN),
+                ReconciliationDecision.ACCEPT_REMOTE,
+            )
+
+            assertEquals(listOf(remoteEntry), ledgerRepository.entries(workspaceId))
+            assertEquals(
+                ReconciliationDecision.ACCEPT_REMOTE,
+                RoomConflictRepository(database).find(workspaceId, conflict.conflictId)?.resolution,
+            )
+        }
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun keepingLocalLedgerConflictDoesNotApplyRemoteEntry() {
+        val databaseName = "keep-local-ledger.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val localEntry = LedgerEntry(
+            ledgerRecord("service-keep-local", workspaceId),
+            LedgerCategory.SERVICE,
+            "Local mail",
+            "Local recovery notes",
+        )
+        val remoteEntry = localEntry.copy(name = "Remote mail")
+        val conflict = SyncConflict(
+            conflictId = RecordId("conflict-keep-local"),
+            workspaceId = workspaceId,
+            recordId = localEntry.record.id,
+            localPayload = LedgerEntryPayload.encode(localEntry),
+            remotePayload = LedgerEntryPayload.encode(remoteEntry),
+            occurredAtMillis = 123L,
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val ledgerRepository = RoomLedgerRepository(database)
+            ledgerRepository.save(
+                localEntry.record,
+                kind = localEntry.category.storageKey,
+                payload = LedgerEntryPayload.encode(localEntry),
+            )
+            val synchronizationRepository = RoomSynchronizationRepository(database)
+            val conflictedOperation = pendingOperation("conflicting-keep-operation", workspaceId)
+            assertTrue(synchronizationRepository.enqueue(conflictedOperation, conflict.localPayload))
+            assertTrue(
+                synchronizationRepository.preserveConflict(
+                    workspaceId,
+                    conflictedOperation.operationId,
+                    conflict,
+                ),
+            )
+            val authorizer = ApproverAuthorizer { actor, workspace ->
+                actor.kind == ApprovalActorKind.HUMAN && actor.workspaceId == workspace
+            }
+
+            ReconcileConflictUseCase(
+                RoomReconciliationRepository(database),
+                authorizer,
+            ).execute(
+                workspaceId,
+                conflict.conflictId,
+                ApprovalActor(RecordId("human-1"), workspaceId, ApprovalActorKind.HUMAN),
+                ReconciliationDecision.KEEP_LOCAL,
+            )
+
+            assertEquals(listOf(localEntry), ledgerRepository.entries(workspaceId))
         }
         context.deleteDatabase(databaseName)
     }

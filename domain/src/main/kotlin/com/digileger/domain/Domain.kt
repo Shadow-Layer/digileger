@@ -140,5 +140,7 @@ interface ApprovalRepository {
 }
 interface SynchronizationRepository {
     fun pending(workspaceId: WorkspaceId): List<PendingOperation>
+    fun operationPayload(operationId: OperationId): String?
     fun acknowledge(workspaceId: WorkspaceId, operationId: OperationId)
+    fun preserveConflict(workspaceId: WorkspaceId, operationId: OperationId, conflict: SyncConflict): Boolean
 }

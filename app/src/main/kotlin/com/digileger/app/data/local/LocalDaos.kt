@@ -93,9 +93,18 @@ interface OutboxOperationDao {
     )
     fun acknowledge(workspaceId: String, operationId: String): Int
 
+    @Query(
+        "UPDATE outbox_operations SET sync_state = 'CONFLICT' " +
+            "WHERE workspaceId = :workspaceId AND operationId = :operationId " +
+            "AND sync_state = 'PENDING'",
+    )
+    fun markConflicted(workspaceId: String, operationId: String): Int
+
+    @Query("SELECT * FROM outbox_operations WHERE workspaceId = :workspaceId AND operationId = :operationId")
+    fun find(workspaceId: String, operationId: String): OutboxOperationEntity?
+
     @Query("SELECT payload FROM outbox_operations WHERE operationId = :operationId")
     fun payload(operationId: String): String?
-
 }
 
 @Dao
@@ -110,6 +119,19 @@ interface ConflictDao {
         "SELECT * FROM sync_conflicts WHERE workspaceId = :workspaceId AND conflictId = :conflictId",
     )
     fun find(workspaceId: String, conflictId: String): ConflictEntity?
+
+    @Query(
+        "UPDATE sync_conflicts SET resolution = :resolution, resolved_by = :actorId, " +
+            "resolved_at_millis = :resolvedAtMillis " +
+            "WHERE workspaceId = :workspaceId AND conflictId = :conflictId AND resolution IS NULL",
+    )
+    fun resolve(
+        workspaceId: String,
+        conflictId: String,
+        resolution: com.digileger.domain.ReconciliationDecision,
+        actorId: String,
+        resolvedAtMillis: Long,
+    ): Int
 }
 
 @Dao

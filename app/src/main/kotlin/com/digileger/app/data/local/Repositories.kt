@@ -1,27 +1,31 @@
 package com.digileger.app.data.local
 
-import com.digileger.domain.ContinuityRecord
+import com.digileger.domain.ApprovedContinuityRecord
 import com.digileger.domain.ContinuityProcedure
+import com.digileger.domain.ContinuityRecord
 import com.digileger.domain.ContinuityRepository
 import com.digileger.domain.ContinuityUpdate
-import com.digileger.domain.ApprovedContinuityRecord
-import com.digileger.domain.LedgerRecord
 import com.digileger.domain.LedgerCategory
 import com.digileger.domain.LedgerEntry
+import com.digileger.domain.LedgerRecord
+import com.digileger.domain.LedgerRepository
 import com.digileger.domain.LedgerWorkflowRepository
 import com.digileger.domain.OperationId
 import com.digileger.domain.PendingOperation
+import com.digileger.domain.ReconciliationDecision
+import com.digileger.domain.ReconciliationRepository
 import com.digileger.domain.RecordId
 import com.digileger.domain.RecordState
+import com.digileger.domain.SyncConflict
 import com.digileger.domain.SyncState
+import com.digileger.domain.SynchronizationRepository
 import com.digileger.domain.Verification
 import com.digileger.domain.Workspace
 import com.digileger.domain.WorkspaceId
 import com.digileger.domain.WorkspaceRepository
-import com.digileger.domain.LedgerRepository
-import com.digileger.domain.SynchronizationRepository
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import java.util.UUID
 
 data class StoredLedgerRecord(
     val record: LedgerRecord,
@@ -41,6 +45,9 @@ data class StoredConflict(
     val localPayload: String,
     val remotePayload: String,
     val occurredAtMillis: Long,
+    val resolution: ReconciliationDecision? = null,
+    val resolvedBy: RecordId? = null,
+    val resolvedAtMillis: Long? = null,
 )
 
 class RoomWorkspaceRepository(private val database: LocalDatabase) : WorkspaceRepository {
@@ -74,10 +81,17 @@ class RoomLedgerRepository(private val database: LocalDatabase) : LedgerReposito
 
     override fun save(entry: LedgerEntry) {
         require(entry.record.workspaceId.value.isNotBlank()) { "Record workspace must not be blank" }
+        val payload = LedgerEntryPayload.encode(entry)
         save(
             record = entry.record,
             kind = entry.category.storageKey,
-            payload = LedgerEntryPayload.encode(entry),
+            payload = payload,
+            operation = PendingOperation(
+                operationId = OperationId(UUID.randomUUID().toString()),
+                workspaceId = entry.record.workspaceId,
+                syncState = SyncState.PENDING,
+            ),
+            operationPayload = payload,
         )
     }
 
@@ -246,8 +260,40 @@ class RoomSynchronizationRepository(private val database: LocalDatabase) : Synch
         return database.outboxOperationDao().insertIfNew(operation.toEntity(payload)) != -1L
     }
 
-    fun operationPayload(operationId: OperationId): String? =
+    override fun operationPayload(operationId: OperationId): String? =
         database.outboxOperationDao().payload(operationId.value)
+
+    override fun preserveConflict(
+        workspaceId: WorkspaceId,
+        operationId: OperationId,
+        conflict: SyncConflict,
+    ): Boolean {
+        require(conflict.workspaceId == workspaceId) { "Conflict workspace does not match operation workspace" }
+        require(conflict.conflictId.value.isNotBlank()) { "Conflict identifier is required" }
+        require(conflict.recordId.value.isNotBlank()) { "Conflicting record identifier is required" }
+        require(conflict.occurredAtMillis >= 0L) { "Conflict time must not be negative" }
+
+        var preserved = false
+        database.runInTransaction {
+            val outbox = database.outboxOperationDao().find(workspaceId.value, operationId.value)
+                ?: return@runInTransaction
+            if (outbox.syncState != SyncState.PENDING) return@runInTransaction
+
+            val entity = conflict.toEntity()
+            val inserted = database.conflictDao().insertIfNew(entity)
+            if (inserted == -1L) {
+                val existing = database.conflictDao().find(workspaceId.value, conflict.conflictId.value)
+                check(existing?.toSyncConflict() == conflict) {
+                    "Conflict identifier already stores different evidence"
+                }
+            }
+            check(database.outboxOperationDao().markConflicted(workspaceId.value, operationId.value) == 1) {
+                "Outbox operation changed before its conflict was recorded"
+            }
+            preserved = true
+        }
+        return preserved
+    }
 }
 
 class RoomConflictRepository(private val database: LocalDatabase) {
@@ -268,6 +314,69 @@ class RoomConflictRepository(private val database: LocalDatabase) {
 
     fun find(workspaceId: WorkspaceId, conflictId: RecordId): StoredConflict? =
         database.conflictDao().find(workspaceId.value, conflictId.value)?.toDomain()
+}
+
+class RoomReconciliationRepository(private val database: LocalDatabase) : ReconciliationRepository {
+    override fun conflicts(workspaceId: WorkspaceId): List<SyncConflict> =
+        database.conflictDao().conflicts(workspaceId.value).map(ConflictEntity::toSyncConflict)
+
+    override fun findConflict(workspaceId: WorkspaceId, conflictId: RecordId): SyncConflict? =
+        database.conflictDao().find(workspaceId.value, conflictId.value)?.toSyncConflict()
+
+    override fun recordResolution(
+        workspaceId: WorkspaceId,
+        conflictId: RecordId,
+        decision: ReconciliationDecision,
+        actorId: RecordId,
+        resolvedAtMillis: Long,
+        resolutionOperation: PendingOperation,
+        operationPayload: String,
+    ): Boolean {
+        require(resolutionOperation.workspaceId == workspaceId) {
+            "Reconciliation operation workspace does not match conflict workspace"
+        }
+        resolutionOperation.requireEnqueueable()
+        require(actorId.value.isNotBlank()) { "Reconciliation actor is required" }
+        require(resolvedAtMillis >= 0L) { "Reconciliation time must not be negative" }
+        var recorded = false
+        database.runInTransaction {
+            val storedConflict = database.conflictDao().find(workspaceId.value, conflictId.value)
+                ?: return@runInTransaction
+            val remoteEntry = if (decision == ReconciliationDecision.ACCEPT_REMOTE) {
+                LedgerEntryPayload.decodeSnapshot(workspaceId, storedConflict.remotePayload)
+                    ?.also { entry ->
+                        require(entry.record.id.value == storedConflict.recordId) {
+                            "Remote ledger entry does not match the conflict record"
+                        }
+                    }
+            } else {
+                null
+            }
+            val updated = database.conflictDao().resolve(
+                workspaceId = workspaceId.value,
+                conflictId = conflictId.value,
+                resolution = decision,
+                actorId = actorId.value,
+                resolvedAtMillis = resolvedAtMillis,
+            )
+            if (updated != 1) return@runInTransaction
+            remoteEntry?.let { entry ->
+                database.ledgerRecordDao().upsert(
+                    entry.record.toEntity(
+                        kind = entry.category.storageKey,
+                        payload = storedConflict.remotePayload,
+                    ),
+                )
+            }
+            check(
+                database.outboxOperationDao().insertIfNew(
+                    resolutionOperation.toEntity(operationPayload),
+                ) != -1L,
+            ) { "Reconciliation operation identifier already exists" }
+            recorded = true
+        }
+        return recorded
+    }
 }
 
 private fun LedgerRecord.toEntity(kind: String, payload: String) = LedgerRecordEntity(
@@ -309,6 +418,33 @@ private fun ConflictEntity.toDomain() = StoredConflict(
     localPayload = localPayload,
     remotePayload = remotePayload,
     occurredAtMillis = occurredAtMillis,
+    resolution = resolution,
+    resolvedBy = resolvedBy?.let(::RecordId),
+    resolvedAtMillis = resolvedAtMillis,
+)
+
+private fun SyncConflict.toEntity() = ConflictEntity(
+    conflictId = conflictId.value,
+    workspaceId = workspaceId.value,
+    recordId = recordId.value,
+    localPayload = localPayload,
+    remotePayload = remotePayload,
+    occurredAtMillis = occurredAtMillis,
+    resolution = resolution,
+    resolvedBy = resolvedBy?.value,
+    resolvedAtMillis = resolvedAtMillis,
+)
+
+private fun ConflictEntity.toSyncConflict() = SyncConflict(
+    conflictId = RecordId(conflictId),
+    workspaceId = WorkspaceId(workspaceId),
+    recordId = RecordId(recordId),
+    localPayload = localPayload,
+    remotePayload = remotePayload,
+    occurredAtMillis = occurredAtMillis,
+    resolution = resolution,
+    resolvedBy = resolvedBy?.let(::RecordId),
+    resolvedAtMillis = resolvedAtMillis,
 )
 
 private object ContinuityUpdatePayload {

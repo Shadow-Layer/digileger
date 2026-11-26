@@ -97,4 +97,13 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             "CREATE INDEX IF NOT EXISTS `index_approval_records_workspaceId_targetId` ON `approval_records` (`workspaceId`, `targetId`)",
         )
     }
+
+}
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sync_conflicts` ADD COLUMN `resolution` TEXT")
+        db.execSQL("ALTER TABLE `sync_conflicts` ADD COLUMN `resolved_by` TEXT")
+        db.execSQL("ALTER TABLE `sync_conflicts` ADD COLUMN `resolved_at_millis` INTEGER")
+    }
 }

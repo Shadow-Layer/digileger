@@ -200,7 +200,7 @@ class AssessmentPersistenceTest {
 
     private fun withDatabase(name: String, block: (LocalDatabase) -> Unit) {
         val database = Room.databaseBuilder(context, LocalDatabase::class.java, name)
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         try {

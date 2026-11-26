@@ -30,17 +30,18 @@ On Windows, use `gradlew.bat` with the same task names.
 
 ## Firebase configuration
 
-Firebase is not initialized by this foundation. When a Firebase project is
-created for a development environment:
+Cloud synchronization requires a Firebase project and a matching Android app
+with application ID `com.digileger.app`. Keep its `google-services.json` at
+`app/google-services.json`; the Google Services Gradle plugin is enabled only
+when that file exists. The file is ignored by Git. Do not commit Firebase
+configuration, service-account files, private keys, or credentials, and never
+embed privileged credentials in the Android app.
 
-1. Register an Android app in the Firebase console with application ID
-   `com.digileger.app`.
-2. Add the required Firebase Android configuration and SDK dependencies through
-   the Gradle version catalog as part of the synchronization implementation.
-3. Keep `google-services.json` local at `app/google-services.json`; it is
-   ignored by Git. Do not commit Firebase configuration, service-account files,
-   private keys, or credentials. Never embed privileged credentials in the
-   Android app.
+WorkManager waits for a connected network and retries operations when Firestore
+is unavailable. Until Firebase is configured, local records and the Room
+outbox remain usable and pending operations are retained. Apply the workspace
+access rules before using a configured Firestore project.
 
-Room/SQLite remains the local source of truth. Firestore is intended only for
-cloud synchronization and must not become the authority for local app state.
+Room/SQLite remains the local source of truth. Firestore stores idempotent
+operation deliveries for synchronization and must not become the authority for
+local app state.

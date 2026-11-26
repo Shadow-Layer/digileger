@@ -95,4 +95,12 @@ Task 5: complete (commits b7fde40..a56f07d, tests: env JAVA_HOME=/home/tea/.loca
 - implementation: continuity reserve, offline approved-record retrieval, freshness, activation, eligible local observations, and restart recovery
 - validation: `./gradlew :domain:test :app:testDebugUnitTest :app:assembleDebug` passed under JDK 21 and Android SDK 35
 - limitation: physical airplane-mode radio behavior not runtime-verified
+
+## Task 8
+- status: implementation and automated verification complete; final independent review blocked by agent quota and Traycer unavailability
+- implementation: connectivity monitoring, WorkManager outbox retries, idempotent Firestore operation delivery, durable conflicts, human-approved reconciliation, automatic ledger outbox persistence, supported remote ledger snapshot application
+- TDD: synchronization, payload parsing, ledger outbox, and local reconciliation tests were run red before implementation; all passed after changes
+- validation: `./gradlew :app:testDebugUnitTest :domain:test :app:assembleDebug` passed; 37 app tests and 30 domain tests passed; `git diff --check` passed
+- limitation: Firestore runtime delivery was not tested against a configured project/emulator; Firebase configuration and workspace rules remain required
+- report: `.superpowers/sdd/2026-11-25-reconciled-mvp-plan/task-8-report.md`
 - report: `.superpowers/sdd/2026-11-25-reconciled-mvp-plan/task-7-report.md`

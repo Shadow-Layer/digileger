@@ -11,6 +11,7 @@ import com.digileger.domain.ApprovalActorKind
 import com.digileger.domain.ApprovalDecision
 import com.digileger.domain.FindingSeverity
 import com.digileger.domain.Provenance
+import com.digileger.domain.ReconciliationDecision
 import com.digileger.domain.RecommendationStatus
 import com.digileger.domain.RecordState
 import com.digileger.domain.SyncState
@@ -111,6 +112,9 @@ data class ConflictEntity(
     @ColumnInfo(name = "local_payload") val localPayload: String,
     @ColumnInfo(name = "remote_payload") val remotePayload: String,
     @ColumnInfo(name = "occurred_at_millis") val occurredAtMillis: Long,
+    val resolution: ReconciliationDecision? = null,
+    @ColumnInfo(name = "resolved_by") val resolvedBy: String? = null,
+    @ColumnInfo(name = "resolved_at_millis") val resolvedAtMillis: Long? = null,
 )
 
 class LocalConverters {
@@ -168,4 +172,11 @@ class LocalConverters {
 
     @TypeConverter
     fun syncStateToStorage(value: SyncState): String = value.name
+
+    @TypeConverter
+    fun reconciliationDecisionFromStorage(value: String?): ReconciliationDecision? =
+        value?.let(ReconciliationDecision::valueOf)
+
+    @TypeConverter
+    fun reconciliationDecisionToStorage(value: ReconciliationDecision?): String? = value?.name
 }

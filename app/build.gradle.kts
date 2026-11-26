@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.digileger.app"
     compileSdk = 35
@@ -42,7 +46,9 @@ android {
 dependencies {
     implementation(project(":domain"))
     implementation(libs.firebase.ai)
+    implementation(libs.firebase.firestore)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.work.runtime.ktx)
     ksp(libs.firebase.ai.ksp.processor)
     implementation(libs.androidx.room.runtime)
     kapt(libs.androidx.room.compiler)
