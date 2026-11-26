@@ -55,6 +55,7 @@ fun LedgerOverviewScreen(
     onDiscover: (LedgerCategory) -> Unit,
     onOpenEntry: (RecordId) -> Unit,
     onAssess: () -> Unit,
+    onContinuity: () -> Unit,
 ) {
     LedgerScaffold(state, viewModel) {
         LazyColumn(
@@ -72,6 +73,9 @@ fun LedgerOverviewScreen(
                     )
                     OutlinedButton(onClick = onAssess, enabled = state.workspace != null) {
                         Text("Assessment and recommendations")
+                    }
+                    OutlinedButton(onClick = onContinuity, enabled = state.workspace != null) {
+                        Text("Continuity reserve")
                     }
                 }
             }

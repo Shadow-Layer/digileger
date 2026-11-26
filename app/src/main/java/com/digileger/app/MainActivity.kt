@@ -17,6 +17,8 @@ import com.digileger.app.feature.ledger.LedgerEntryDetailScreen
 import com.digileger.app.feature.ledger.LedgerEntryFormScreen
 import com.digileger.app.feature.ledger.LedgerOverviewScreen
 import com.digileger.app.feature.ledger.LedgerViewModel
+import com.digileger.app.feature.continuity.ContinuityScreen
+import com.digileger.app.feature.continuity.ContinuityViewModel
 import com.digileger.app.feature.assessment.AssessmentScreen
 import com.digileger.app.feature.assessment.AssessmentViewModel
 import com.digileger.domain.LedgerCategory
@@ -32,9 +34,13 @@ class MainActivity : ComponentActivity() {
             this,
             (application as DigiLedgerApplication).assessmentViewModelFactory,
         )[AssessmentViewModel::class.java]
+        val continuityViewModel = ViewModelProvider(
+            this,
+            (application as DigiLedgerApplication).continuityViewModelFactory,
+        )[ContinuityViewModel::class.java]
         setContent {
             MaterialTheme {
-                DigiLedgerNavigation(viewModel, assessmentViewModel)
+                DigiLedgerNavigation(viewModel, assessmentViewModel, continuityViewModel)
             }
         }
     }
@@ -44,10 +50,12 @@ class MainActivity : ComponentActivity() {
 private fun DigiLedgerNavigation(
     viewModel: LedgerViewModel,
     assessmentViewModel: AssessmentViewModel,
+    continuityViewModel: ContinuityViewModel,
 ) {
     val navController = rememberNavController()
     val state by viewModel.state.collectAsState()
     val assessmentState by assessmentViewModel.state.collectAsState()
+    val continuityState by continuityViewModel.state.collectAsState()
     LaunchedEffect(viewModel) { viewModel.refresh() }
     LaunchedEffect(assessmentViewModel, state.workspace?.id) {
         assessmentViewModel.refresh(state.workspace?.id)
@@ -64,6 +72,15 @@ private fun DigiLedgerNavigation(
                     assessmentViewModel.refresh(state.workspace?.id)
                     navController.navigate("assessment")
                 },
+                onContinuity = { navController.navigate("continuity") },
+            )
+        }
+        composable("continuity") {
+            ContinuityScreen(
+                workspaceId = state.workspace?.id,
+                state = continuityState,
+                viewModel = continuityViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
         composable("assessment") {

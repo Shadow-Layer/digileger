@@ -29,6 +29,22 @@ interface LedgerRecordDao {
     @Query("SELECT * FROM ledger_records WHERE workspaceId = :workspaceId ORDER BY id")
     fun storedRecords(workspaceId: String): List<LedgerRecordEntity>
 
+    @Query(
+        """
+        SELECT * FROM ledger_records
+        WHERE workspaceId = :workspaceId
+            AND state = 'APPROVED'
+            AND verification = 'CONFIRMED'
+            AND NOT EXISTS (
+                SELECT 1 FROM continuity_records
+                WHERE continuity_records.workspaceId = ledger_records.workspaceId
+                    AND continuity_records.recordId = ledger_records.id
+            )
+        ORDER BY id
+        """,
+    )
+    fun approvedOperationalRecords(workspaceId: String): List<LedgerRecordEntity>
+
     @Query("SELECT * FROM ledger_records WHERE workspaceId = :workspaceId AND id = :recordId")
     fun find(workspaceId: String, recordId: String): LedgerRecordEntity?
 
@@ -51,6 +67,8 @@ interface ContinuityRecordDao {
             ON ledger_records.workspaceId = continuity_records.workspaceId
             AND ledger_records.id = continuity_records.recordId
         WHERE continuity_records.workspaceId = :workspaceId
+            AND ledger_records.state = 'APPROVED'
+            AND ledger_records.verification = 'CONFIRMED'
         ORDER BY continuity_records.recordId
         """,
     )

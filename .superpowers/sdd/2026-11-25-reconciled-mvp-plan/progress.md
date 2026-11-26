@@ -89,3 +89,10 @@ Task 5: complete (commits b7fde40..a56f07d, tests: env JAVA_HOME=/home/tea/.loca
 - validation: `./gradlew :app:testDebugUnitTest :domain:test assembleDebug` passed under JDK 21 and Android SDK 35
 - limitation: on-device model availability not runtime-verified on physical hardware
 - report: `.superpowers/sdd/2026-11-25-reconciled-mvp-plan/task-6-report.md`
+
+## Task 7
+- status: complete implementation; independent review/verification passed
+- implementation: continuity reserve, offline approved-record retrieval, freshness, activation, eligible local observations, and restart recovery
+- validation: `./gradlew :domain:test :app:testDebugUnitTest :app:assembleDebug` passed under JDK 21 and Android SDK 35
+- limitation: physical airplane-mode radio behavior not runtime-verified
+- report: `.superpowers/sdd/2026-11-25-reconciled-mvp-plan/task-7-report.md`

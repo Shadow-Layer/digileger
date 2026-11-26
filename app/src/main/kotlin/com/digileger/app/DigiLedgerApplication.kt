@@ -1,14 +1,18 @@
 package com.digileger.app
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.room.Room
 import com.digileger.app.data.local.LocalDatabase
 import com.digileger.app.data.local.MIGRATION_1_2
 import com.digileger.app.data.local.RoomAssessmentRepository
+import com.digileger.app.data.local.RoomContinuityRepository
 import com.digileger.app.data.local.RoomLedgerRepository
 import com.digileger.app.data.local.RoomRecommendationRepository
 import com.digileger.app.data.local.RoomWorkspaceRepository
 import com.digileger.app.feature.assessment.AssessmentViewModelFactory
+import com.digileger.app.feature.continuity.ContinuityViewModelFactory
 import com.digileger.app.feature.ledger.LedgerViewModelFactory
 import com.digileger.domain.ApprovalActorKind
 import com.digileger.domain.ApproverAuthorizer
@@ -44,6 +48,19 @@ class DigiLedgerApplication : Application() {
                     actor.kind == ApprovalActorKind.HUMAN &&
                     actor.workspaceId == workspaceId &&
                     workspaceRepository.find(workspaceId) != null
+            },
+        )
+    }
+
+    val continuityViewModelFactory by lazy {
+        ContinuityViewModelFactory(
+            repository = RoomContinuityRepository(database),
+            networkAvailable = {
+                val connectivityManager = getSystemService(ConnectivityManager::class.java)
+                val activeNetwork = connectivityManager.activeNetwork
+                activeNetwork != null &&
+                    connectivityManager.getNetworkCapabilities(activeNetwork)
+                        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
             },
         )
     }

@@ -1,6 +1,10 @@
 package com.digileger.app.data.local
 
 import com.digileger.domain.ContinuityRecord
+import com.digileger.domain.ContinuityProcedure
+import com.digileger.domain.ContinuityRepository
+import com.digileger.domain.ContinuityUpdate
+import com.digileger.domain.ApprovedContinuityRecord
 import com.digileger.domain.LedgerRecord
 import com.digileger.domain.LedgerCategory
 import com.digileger.domain.LedgerEntry
@@ -8,12 +12,16 @@ import com.digileger.domain.LedgerWorkflowRepository
 import com.digileger.domain.OperationId
 import com.digileger.domain.PendingOperation
 import com.digileger.domain.RecordId
+import com.digileger.domain.RecordState
 import com.digileger.domain.SyncState
+import com.digileger.domain.Verification
 import com.digileger.domain.Workspace
 import com.digileger.domain.WorkspaceId
 import com.digileger.domain.WorkspaceRepository
 import com.digileger.domain.LedgerRepository
 import com.digileger.domain.SynchronizationRepository
+import java.nio.charset.StandardCharsets
+import java.util.Base64
 
 data class StoredLedgerRecord(
     val record: LedgerRecord,
@@ -124,7 +132,7 @@ class RoomLedgerRepository(private val database: LocalDatabase) : LedgerReposito
     }
 }
 
-class RoomContinuityRepository(private val database: LocalDatabase) {
+class RoomContinuityRepository(private val database: LocalDatabase) : ContinuityRepository {
     fun save(
         record: ContinuityRecord,
         payload: String,
@@ -168,6 +176,53 @@ class RoomContinuityRepository(private val database: LocalDatabase) {
                     lastSynchronizedAtMillis = row.lastSynchronizedAtMillis,
                 ),
                 payload = row.continuityPayload,
+            )
+        }
+
+    override fun approvedProcedures(workspaceId: WorkspaceId): List<ContinuityProcedure> =
+        reserve(workspaceId).map { stored ->
+            ContinuityProcedure(stored.record, stored.payload)
+        }
+
+    override fun approvedRecords(workspaceId: WorkspaceId): List<ApprovedContinuityRecord> =
+        database.ledgerRecordDao().approvedOperationalRecords(workspaceId.value).map { entity ->
+            ApprovedContinuityRecord(
+                record = entity.toDomain(),
+                kind = entity.kind,
+                payload = entity.payload,
+            )
+        }
+
+    override fun saveUpdate(update: ContinuityUpdate): Boolean {
+        require(update.workspaceId.value.isNotBlank()) { "Update workspace is required" }
+        require(update.operationId.value.isNotBlank()) { "Operation identifier is required" }
+        require(update.recordId.value.isNotBlank()) { "Update record is required" }
+        require(update.note.isNotBlank()) { "Update note is required" }
+        require(update.recordedAtMillis >= 0L) { "Update time must not be negative" }
+        val operation = PendingOperation(update.operationId, update.workspaceId, SyncState.PENDING)
+        operation.requireEnqueueable()
+        var saved = false
+        database.runInTransaction {
+            val target = database.ledgerRecordDao().find(update.workspaceId.value, update.recordId.value)
+                ?: throw IllegalArgumentException("Update target must be an approved record in this workspace")
+            require(target.state == RecordState.APPROVED &&
+                target.verification == Verification.CONFIRMED
+            ) {
+                "Only approved, confirmed records can receive continuity updates"
+            }
+            saved = database.outboxOperationDao().insertIfNew(
+                operation.toEntity(ContinuityUpdatePayload.encode(update.copy(note = update.note.trim()))),
+            ) != -1L
+        }
+        return saved
+    }
+
+    override fun pendingUpdates(workspaceId: WorkspaceId): List<ContinuityUpdate> =
+        database.outboxOperationDao().pending(workspaceId.value).mapNotNull { operation ->
+            ContinuityUpdatePayload.decode(
+                operationId = OperationId(operation.operationId),
+                workspaceId = WorkspaceId(operation.workspaceId),
+                payload = operation.payload,
             )
         }
 }
@@ -255,3 +310,32 @@ private fun ConflictEntity.toDomain() = StoredConflict(
     remotePayload = remotePayload,
     occurredAtMillis = occurredAtMillis,
 )
+
+private object ContinuityUpdatePayload {
+    private const val VERSION = "digileger-continuity-update-v1"
+
+    fun encode(update: ContinuityUpdate): String = buildString {
+        appendLine(VERSION)
+        appendLine(encodeValue(update.recordId.value))
+        appendLine(update.recordedAtMillis)
+        append(encodeValue(update.note))
+    }
+
+    fun decode(operationId: OperationId, workspaceId: WorkspaceId, payload: String): ContinuityUpdate? {
+        val lines = payload.lines()
+        if (lines.size < 4 || lines.firstOrNull() != VERSION) return null
+        val recordedAtMillis = lines[2].toLongOrNull()?.takeIf { it >= 0L } ?: return null
+        val recordId = runCatching { decodeValue(lines[1]) }.getOrNull()?.takeIf(String::isNotBlank)
+            ?: return null
+        val note = runCatching { decodeValue(lines.drop(3).joinToString("\n")) }.getOrNull()
+            ?.takeIf(String::isNotBlank)
+            ?: return null
+        return ContinuityUpdate(operationId, workspaceId, RecordId(recordId), note, recordedAtMillis)
+    }
+
+    private fun encodeValue(value: String): String =
+        Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(StandardCharsets.UTF_8))
+
+    private fun decodeValue(value: String): String =
+        String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8)
+}

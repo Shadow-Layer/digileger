@@ -37,7 +37,7 @@ class RoomPersistenceTest {
         val databaseName = "restart-recovery.db"
         context.deleteDatabase(databaseName)
         val workspaceId = WorkspaceId("workspace-a")
-        val record = ledgerRecord("service-1", workspaceId)
+        val record = ledgerRecord("service-1", workspaceId).copy(state = RecordState.APPROVED)
         val operation = pendingOperation("operation-1", workspaceId)
 
         withDatabase(databaseName) { database ->
@@ -250,7 +250,7 @@ class RoomPersistenceTest {
         val databaseName = "upsert-preserves-relations.db"
         context.deleteDatabase(databaseName)
         val workspaceId = WorkspaceId("workspace-a")
-        val record = ledgerRecord("service-1", workspaceId)
+        val record = ledgerRecord("service-1", workspaceId).copy(state = RecordState.APPROVED)
         val operation = pendingOperation("operation-1", workspaceId)
 
         withDatabase(databaseName) { database ->
