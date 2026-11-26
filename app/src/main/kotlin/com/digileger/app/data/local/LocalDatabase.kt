@@ -11,8 +11,12 @@ import androidx.room.TypeConverters
         ContinuityRecordEntity::class,
         OutboxOperationEntity::class,
         ConflictEntity::class,
+        AssessmentEntity::class,
+        AssessmentFindingEntity::class,
+        RecommendationEntity::class,
+        ApprovalEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(LocalConverters::class)
@@ -22,4 +26,6 @@ abstract class LocalDatabase : RoomDatabase() {
     abstract fun continuityRecordDao(): ContinuityRecordDao
     abstract fun outboxOperationDao(): OutboxOperationDao
     abstract fun conflictDao(): ConflictDao
+    abstract fun assessmentDao(): AssessmentDao
+    abstract fun recommendationDao(): RecommendationDao
 }

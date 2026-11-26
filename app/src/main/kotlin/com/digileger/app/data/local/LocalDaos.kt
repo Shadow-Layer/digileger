@@ -93,3 +93,48 @@ interface ConflictDao {
     )
     fun find(workspaceId: String, conflictId: String): ConflictEntity?
 }
+
+@Dao
+interface AssessmentDao {
+    @Upsert
+    fun upsert(assessment: AssessmentEntity)
+
+    @Query("SELECT * FROM assessments WHERE workspaceId = :workspaceId ORDER BY createdAtMillis, id")
+    fun assessments(workspaceId: String): List<AssessmentEntity>
+
+    @Upsert
+    fun upsert(finding: AssessmentFindingEntity)
+
+    @Query("SELECT * FROM assessment_findings WHERE workspaceId = :workspaceId ORDER BY id")
+    fun findings(workspaceId: String): List<AssessmentFindingEntity>
+}
+
+@Dao
+interface RecommendationDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertIfNew(recommendation: RecommendationEntity): Long
+
+    @Query("SELECT * FROM recommendations WHERE workspaceId = :workspaceId ORDER BY id")
+    fun recommendations(workspaceId: String): List<RecommendationEntity>
+
+    @Query("SELECT * FROM recommendations WHERE workspaceId = :workspaceId AND id = :id")
+    fun find(workspaceId: String, id: String): RecommendationEntity?
+
+    @Query(
+        "UPDATE recommendations SET decision = :decision, status = :status, recordState = :recordState " +
+            "WHERE workspaceId = :workspaceId AND id = :id AND status IN ('PROPOSED', 'DEFERRED')",
+    )
+    fun updateDecision(
+        workspaceId: String,
+        id: String,
+        decision: com.digileger.domain.ApprovalDecision,
+        status: com.digileger.domain.RecommendationStatus,
+        recordState: com.digileger.domain.RecordState,
+    ): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertApprovalIfNew(approval: ApprovalEntity): Long
+
+    @Query("SELECT * FROM approval_records WHERE workspaceId = :workspaceId ORDER BY createdAtMillis, id")
+    fun approvals(workspaceId: String): List<ApprovalEntity>
+}

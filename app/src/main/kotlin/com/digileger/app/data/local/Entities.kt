@@ -7,7 +7,11 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import com.digileger.domain.Freshness
+import com.digileger.domain.ApprovalActorKind
+import com.digileger.domain.ApprovalDecision
+import com.digileger.domain.FindingSeverity
 import com.digileger.domain.Provenance
+import com.digileger.domain.RecommendationStatus
 import com.digileger.domain.RecordState
 import com.digileger.domain.SyncState
 import com.digileger.domain.Verification
@@ -110,6 +114,31 @@ data class ConflictEntity(
 )
 
 class LocalConverters {
+    @TypeConverter
+    fun approvalDecisionFromStorage(value: String?): ApprovalDecision? = value?.let(ApprovalDecision::valueOf)
+
+    @TypeConverter
+    fun approvalDecisionToStorage(value: ApprovalDecision?): String? = value?.name
+
+    @TypeConverter
+    fun approvalActorKindFromStorage(value: String): ApprovalActorKind = ApprovalActorKind.valueOf(value)
+
+    @TypeConverter
+    fun approvalActorKindToStorage(value: ApprovalActorKind): String = value.name
+
+    @TypeConverter
+    fun recommendationStatusFromStorage(value: String): RecommendationStatus =
+        RecommendationStatus.valueOf(value)
+
+    @TypeConverter
+    fun recommendationStatusToStorage(value: RecommendationStatus): String = value.name
+
+    @TypeConverter
+    fun findingSeverityFromStorage(value: String): FindingSeverity = FindingSeverity.valueOf(value)
+
+    @TypeConverter
+    fun findingSeverityToStorage(value: FindingSeverity): String = value.name
+
     @TypeConverter
     fun provenanceFromStorage(value: String): Provenance = Provenance.valueOf(value)
 

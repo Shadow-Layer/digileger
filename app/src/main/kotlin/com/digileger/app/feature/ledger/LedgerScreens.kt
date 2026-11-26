@@ -54,6 +54,7 @@ fun LedgerOverviewScreen(
     viewModel: LedgerViewModel,
     onDiscover: (LedgerCategory) -> Unit,
     onOpenEntry: (RecordId) -> Unit,
+    onAssess: () -> Unit,
 ) {
     LedgerScaffold(state, viewModel) {
         LazyColumn(
@@ -69,6 +70,9 @@ fun LedgerOverviewScreen(
                         "Discovery is manual; DigiLedger does not connect to or scan external services.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    OutlinedButton(onClick = onAssess, enabled = state.workspace != null) {
+                        Text("Assessment and recommendations")
+                    }
                 }
             }
             item {

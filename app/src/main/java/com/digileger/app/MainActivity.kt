@@ -17,6 +17,8 @@ import com.digileger.app.feature.ledger.LedgerEntryDetailScreen
 import com.digileger.app.feature.ledger.LedgerEntryFormScreen
 import com.digileger.app.feature.ledger.LedgerOverviewScreen
 import com.digileger.app.feature.ledger.LedgerViewModel
+import com.digileger.app.feature.assessment.AssessmentScreen
+import com.digileger.app.feature.assessment.AssessmentViewModel
 import com.digileger.domain.LedgerCategory
 
 class MainActivity : ComponentActivity() {
@@ -26,19 +28,30 @@ class MainActivity : ComponentActivity() {
             this,
             (application as DigiLedgerApplication).ledgerViewModelFactory,
         )[LedgerViewModel::class.java]
+        val assessmentViewModel = ViewModelProvider(
+            this,
+            (application as DigiLedgerApplication).assessmentViewModelFactory,
+        )[AssessmentViewModel::class.java]
         setContent {
             MaterialTheme {
-                DigiLedgerNavigation(viewModel)
+                DigiLedgerNavigation(viewModel, assessmentViewModel)
             }
         }
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun DigiLedgerNavigation(viewModel: LedgerViewModel) {
+private fun DigiLedgerNavigation(
+    viewModel: LedgerViewModel,
+    assessmentViewModel: AssessmentViewModel,
+) {
     val navController = rememberNavController()
     val state by viewModel.state.collectAsState()
+    val assessmentState by assessmentViewModel.state.collectAsState()
     LaunchedEffect(viewModel) { viewModel.refresh() }
+    LaunchedEffect(assessmentViewModel, state.workspace?.id) {
+        assessmentViewModel.refresh(state.workspace?.id)
+    }
 
     NavHost(navController = navController, startDestination = "ledger") {
         composable("ledger") {
@@ -47,6 +60,17 @@ private fun DigiLedgerNavigation(viewModel: LedgerViewModel) {
                 viewModel = viewModel,
                 onDiscover = { category -> navController.navigate("discover/${category.name}") },
                 onOpenEntry = { recordId -> navController.navigate("entry/${recordId.value}") },
+                onAssess = {
+                    assessmentViewModel.refresh(state.workspace?.id)
+                    navController.navigate("assessment")
+                },
+            )
+        }
+        composable("assessment") {
+            AssessmentScreen(
+                state = assessmentState,
+                viewModel = assessmentViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
         composable("discover/{category}") { backStackEntry ->
