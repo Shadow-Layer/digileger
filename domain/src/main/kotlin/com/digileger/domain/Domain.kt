@@ -92,7 +92,11 @@ data class Approval(
 )
 data class ApprovalActor(val id: RecordId, val workspaceId: WorkspaceId, val kind: ApprovalActorKind)
 data class PendingOperation(val operationId: OperationId, val workspaceId: WorkspaceId, val syncState: SyncState)
-data class InferenceResult(val source: InferenceSource, val structuredPayload: String)
+data class InferenceResult(
+    val source: InferenceSource,
+    val structuredPayload: String,
+    val structuredResponse: StructuredAssessmentResponse? = null,
+)
 
 interface LedgerRepository { fun records(workspaceId: WorkspaceId): List<LedgerRecord> }
 interface WorkspaceRepository {

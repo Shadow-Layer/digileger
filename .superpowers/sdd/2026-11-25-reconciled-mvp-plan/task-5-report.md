@@ -87,3 +87,8 @@ BUILD SUCCESSFUL in 38s
 52 actionable tasks: 8 executed, 44 up-to-date
 35 tests, 0 failures, 0 errors, 0 skipped
 ```
+
+Covering regression tests:
+- `AssessmentWorkflowTest.generatedDocumentRequiresMatchingHumanApprovalHistory`
+- `AssessmentPersistenceTest.recommendationCannotLinkFindingFromAnotherWorkspace`
+- `AssessmentPersistenceTest.recommendationCannotLinkFindingFromAnotherAssessment`

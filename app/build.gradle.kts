@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -39,6 +41,9 @@ android {
 
 dependencies {
     implementation(project(":domain"))
+    implementation(libs.firebase.ai)
+    implementation(libs.kotlinx.serialization.json)
+    ksp(libs.firebase.ai.ksp.processor)
     implementation(libs.androidx.room.runtime)
     kapt(libs.androidx.room.compiler)
     implementation(platform(libs.androidx.compose.bom))
