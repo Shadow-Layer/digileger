@@ -24,6 +24,13 @@ Firebase and Room/SQLite implementations are deliberately not included: this tas
 
 A successful `clean assembleDebug testDebugUnitTest` run remains required on a machine configured with JDK 17 and Android SDK Platform/Build-Tools 35.
 
+## Fix and Follow-up Verification
+
+- Added `gradle.properties` with `android.useAndroidX=true`, Jetifier enabled, Kotlin official style, and an explicit Gradle heap.
+- Re-ran with local JDK 21.0.13.1+2 and Android SDK Platform/Build-Tools 35.
+- Result: PASS — `BUILD SUCCESSFUL in 5m 1s`; 39 actionable tasks, 38 executed, 1 up-to-date.
+- `testDebugUnitTest` completed with `NO-SOURCE`; this is an expected result until unit-test tasks are introduced in later tasks.
+
 ## Commit
 
 Foundation changes are committed on `feature/reconciled-mvp`; see the final task response for the commit identifier.

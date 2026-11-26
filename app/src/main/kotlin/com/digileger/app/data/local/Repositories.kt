@@ -2,12 +2,16 @@ package com.digileger.app.data.local
 
 import com.digileger.domain.ContinuityRecord
 import com.digileger.domain.LedgerRecord
+import com.digileger.domain.LedgerCategory
+import com.digileger.domain.LedgerEntry
+import com.digileger.domain.LedgerWorkflowRepository
 import com.digileger.domain.OperationId
 import com.digileger.domain.PendingOperation
 import com.digileger.domain.RecordId
 import com.digileger.domain.SyncState
 import com.digileger.domain.Workspace
 import com.digileger.domain.WorkspaceId
+import com.digileger.domain.WorkspaceRepository
 import com.digileger.domain.LedgerRepository
 import com.digileger.domain.SynchronizationRepository
 
@@ -31,8 +35,8 @@ data class StoredConflict(
     val occurredAtMillis: Long,
 )
 
-class RoomWorkspaceRepository(private val database: LocalDatabase) {
-    fun save(workspace: Workspace) {
+class RoomWorkspaceRepository(private val database: LocalDatabase) : WorkspaceRepository {
+    override fun save(workspace: Workspace) {
         database.workspaceDao().upsert(
             WorkspaceEntity(
                 id = workspace.id.value,
@@ -41,15 +45,33 @@ class RoomWorkspaceRepository(private val database: LocalDatabase) {
         )
     }
 
-    fun find(workspaceId: WorkspaceId): Workspace? =
+    override fun workspaces(): List<Workspace> =
+        database.workspaceDao().all().map { Workspace(WorkspaceId(it.id), it.name) }
+
+    override fun find(workspaceId: WorkspaceId): Workspace? =
         database.workspaceDao().find(workspaceId.value)?.let {
             Workspace(WorkspaceId(it.id), it.name)
         }
 }
 
-class RoomLedgerRepository(private val database: LocalDatabase) : LedgerRepository {
+class RoomLedgerRepository(private val database: LocalDatabase) : LedgerRepository, LedgerWorkflowRepository {
     override fun records(workspaceId: WorkspaceId): List<LedgerRecord> =
         database.ledgerRecordDao().records(workspaceId.value).map(LedgerRecordEntity::toDomain)
+
+    override fun entries(workspaceId: WorkspaceId): List<LedgerEntry> =
+        database.ledgerRecordDao().storedRecords(workspaceId.value).map { entity ->
+            val record = entity.toDomain()
+            LedgerEntryPayload.decode(record, entity.kind, entity.payload)
+        }
+
+    override fun save(entry: LedgerEntry) {
+        require(entry.record.workspaceId.value.isNotBlank()) { "Record workspace must not be blank" }
+        save(
+            record = entry.record,
+            kind = entry.category.storageKey,
+            payload = LedgerEntryPayload.encode(entry),
+        )
+    }
 
     fun find(workspaceId: WorkspaceId, recordId: RecordId): StoredLedgerRecord? =
         database.ledgerRecordDao().find(workspaceId.value, recordId.value)?.let {

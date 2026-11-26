@@ -11,9 +11,37 @@ enum class RecordState { ACTIVE, SUPERSEDED, DELETED, PENDING_APPROVAL, APPROVED
 enum class ApprovalDecision { APPROVE, REJECT, DEFER }
 enum class SyncState { LOCAL_ONLY, PENDING, ACKNOWLEDGED, CONFLICT, FAILED }
 enum class InferenceSource { ON_DEVICE, CLOUD, UNAVAILABLE }
+enum class LedgerCategory(
+    val storageKey: String,
+    val label: String,
+    val discoveryPrompt: String,
+    val guided: Boolean = true,
+) {
+    SERVICE("service", "Service", "Which digital service supports this work?"),
+    PROVIDER("provider", "Provider", "Who provides or supports this service?"),
+    ASSET("asset", "Asset", "Which device, system, or information asset matters?"),
+    PROCESS("process", "Process", "Which business process depends on digital services?"),
+    DEPENDENCY("dependency", "Dependency", "What does this service or process depend on?"),
+    READINESS("readiness", "Readiness", "What continuity or preparedness detail is known?"),
+    OTHER("other", "Other", "Review this ledger record.", guided = false),
+    ;
+
+    companion object {
+        fun fromStorageKey(value: String): LedgerCategory? =
+            entries.firstOrNull { it.storageKey == value }
+                ?: if (value == "continuity") READINESS else null
+    }
+}
 
 data class LedgerRecord(val id: RecordId, val workspaceId: WorkspaceId, val provenance: Provenance, val verification: Verification, val freshness: Freshness, val state: RecordState)
 data class Workspace(val id: WorkspaceId, val name: String)
+data class LedgerEntry(
+    val record: LedgerRecord,
+    val category: LedgerCategory,
+    val name: String,
+    val notes: String = "",
+    val relatedRecordIds: Set<RecordId> = emptySet(),
+)
 data class Service(val record: LedgerRecord, val name: String, val providerId: RecordId?)
 data class Provider(val record: LedgerRecord, val name: String)
 data class Asset(val record: LedgerRecord, val name: String)
@@ -30,6 +58,15 @@ data class PendingOperation(val operationId: OperationId, val workspaceId: Works
 data class InferenceResult(val source: InferenceSource, val structuredPayload: String)
 
 interface LedgerRepository { fun records(workspaceId: WorkspaceId): List<LedgerRecord> }
+interface WorkspaceRepository {
+    fun workspaces(): List<Workspace>
+    fun find(workspaceId: WorkspaceId): Workspace?
+    fun save(workspace: Workspace)
+}
+interface LedgerWorkflowRepository {
+    fun entries(workspaceId: WorkspaceId): List<LedgerEntry>
+    fun save(entry: LedgerEntry)
+}
 interface AssessmentRepository { fun findings(workspaceId: WorkspaceId): List<Finding> }
 interface ApprovalRepository {
     fun approve(workspaceId: WorkspaceId, approval: Approval) {

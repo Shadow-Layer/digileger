@@ -5,7 +5,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.digileger.domain.ContinuityRecord
 import com.digileger.domain.Freshness
+import com.digileger.domain.LedgerCategory
+import com.digileger.domain.LedgerEntry
 import com.digileger.domain.LedgerRecord
+import com.digileger.domain.LedgerWorkflowRepository
 import com.digileger.domain.OperationId
 import com.digileger.domain.PendingOperation
 import com.digileger.domain.Provenance
@@ -279,6 +282,31 @@ class RoomPersistenceTest {
         } finally {
             database.close()
         }
+    }
+
+    @Test
+    fun guidedLedgerEntriesRoundTripDetailsAndRelationshipsThroughRoom() {
+        val databaseName = "guided-ledger-entries.db"
+        context.deleteDatabase(databaseName)
+        val workspaceId = WorkspaceId("workspace-a")
+        val targetId = RecordId("service-1")
+        val dependency = LedgerEntry(
+            record = ledgerRecord("dependency-1", workspaceId),
+            category = LedgerCategory.DEPENDENCY,
+            name = "Orders depend on mail | host",
+            notes = "Keep this line\nand its punctuation: % # &",
+            relatedRecordIds = setOf(targetId),
+        )
+
+        withDatabase(databaseName) { database ->
+            RoomWorkspaceRepository(database).save(Workspace(workspaceId, "Acme"))
+            val repository: LedgerWorkflowRepository = RoomLedgerRepository(database)
+            repository.save(dependency)
+
+            assertEquals(listOf(dependency), repository.entries(workspaceId))
+            assertTrue(RoomWorkspaceRepository(database).workspaces().contains(Workspace(workspaceId, "Acme")))
+        }
+        context.deleteDatabase(databaseName)
     }
 
     private fun database(name: String): LocalDatabase =

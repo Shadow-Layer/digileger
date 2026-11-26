@@ -11,6 +11,9 @@ interface WorkspaceDao {
     @Upsert
     fun upsert(workspace: WorkspaceEntity)
 
+    @Query("SELECT * FROM workspaces ORDER BY name, id")
+    fun all(): List<WorkspaceEntity>
+
     @Query("SELECT * FROM workspaces WHERE id = :id")
     fun find(id: String): WorkspaceEntity?
 }
@@ -22,6 +25,9 @@ interface LedgerRecordDao {
 
     @Query("SELECT * FROM ledger_records WHERE workspaceId = :workspaceId ORDER BY id")
     fun records(workspaceId: String): List<LedgerRecordEntity>
+
+    @Query("SELECT * FROM ledger_records WHERE workspaceId = :workspaceId ORDER BY id")
+    fun storedRecords(workspaceId: String): List<LedgerRecordEntity>
 
     @Query("SELECT * FROM ledger_records WHERE workspaceId = :workspaceId AND id = :recordId")
     fun find(workspaceId: String, recordId: String): LedgerRecordEntity?

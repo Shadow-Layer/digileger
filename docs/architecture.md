@@ -13,3 +13,5 @@
 - AI adapters belong behind domain interfaces and must expose `InferenceSource`.
 - Synchronization adapters own outbox state and server acknowledgements.
 - UI and domain code preserve confirmed, proposed, unknown, stale, and unverified information as distinct states.
+- The app starts from a local Room database and exposes a workspace-scoped manual ledger workflow; discovery does not scan or connect to external systems.
+- New and edited ledger records remain unverified until a person explicitly confirms them. Unknown and stale records retain separate status labels.

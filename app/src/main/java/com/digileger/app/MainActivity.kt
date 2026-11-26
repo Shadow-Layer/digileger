@@ -3,44 +3,104 @@ package com.digileger.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.digileger.app.feature.ledger.LedgerEntryDetailScreen
+import com.digileger.app.feature.ledger.LedgerEntryFormScreen
+import com.digileger.app.feature.ledger.LedgerOverviewScreen
+import com.digileger.app.feature.ledger.LedgerViewModel
+import com.digileger.domain.LedgerCategory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val viewModel = ViewModelProvider(
+            this,
+            (application as DigiLedgerApplication).ledgerViewModelFactory,
+        )[LedgerViewModel::class.java]
         setContent {
             MaterialTheme {
-                DigiLedgerNavigation()
+                DigiLedgerNavigation(viewModel)
             }
         }
     }
 }
 
-@Composable
-private fun DigiLedgerNavigation() {
+@androidx.compose.runtime.Composable
+private fun DigiLedgerNavigation(viewModel: LedgerViewModel) {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = "home") {
-        composable("home") {
-            Surface(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(text = "DigiLedger")
-                    Text(text = "Application foundation")
+    val state by viewModel.state.collectAsState()
+    LaunchedEffect(viewModel) { viewModel.refresh() }
+
+    NavHost(navController = navController, startDestination = "ledger") {
+        composable("ledger") {
+            LedgerOverviewScreen(
+                state = state,
+                viewModel = viewModel,
+                onDiscover = { category -> navController.navigate("discover/${category.name}") },
+                onOpenEntry = { recordId -> navController.navigate("entry/${recordId.value}") },
+            )
+        }
+        composable("discover/{category}") { backStackEntry ->
+            val category = backStackEntry.arguments?.getString("category")
+                ?.let { name -> LedgerCategory.entries.firstOrNull { it.name == name && it.guided } }
+            if (category == null) {
+                TextButton(onClick = { navController.popBackStack() }) {
+                    Text("Unknown discovery category · Back")
                 }
+            } else {
+                LedgerEntryFormScreen(
+                    state = state,
+                    viewModel = viewModel,
+                    category = category,
+                    onSaved = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+        }
+        composable("entry/{recordId}") { backStackEntry ->
+            val recordId = backStackEntry.arguments?.getString("recordId")
+            val entry = state.entries.firstOrNull { it.record.id.value == recordId }
+            LedgerEntryDetailScreen(
+                state = state,
+                viewModel = viewModel,
+                entry = entry,
+                onEdit = entry?.let { record ->
+                    { navController.navigate("edit/${record.record.id.value}") }
+                } ?: {},
+                onRelatedEntry = { related -> navController.navigate("entry/${related.value}") },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("edit/{recordId}") { backStackEntry ->
+            val recordId = backStackEntry.arguments?.getString("recordId")
+            val entry = state.entries.firstOrNull { it.record.id.value == recordId }
+            if (entry == null) {
+                LedgerEntryDetailScreen(
+                    state = state,
+                    viewModel = viewModel,
+                    entry = null,
+                    onEdit = {},
+                    onRelatedEntry = { related -> navController.navigate("entry/${related.value}") },
+                    onBack = { navController.popBackStack() },
+                )
+            } else {
+                LedgerEntryFormScreen(
+                    state = state,
+                    viewModel = viewModel,
+                    category = entry.category,
+                    existingEntry = entry,
+                    onSaved = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
+                )
             }
         }
     }

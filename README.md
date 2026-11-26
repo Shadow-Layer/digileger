@@ -1,8 +1,9 @@
 # DigiLedger
 
 DigiLedger is a native Android application built with Kotlin and Jetpack Compose.
-The initial repository foundation includes a single Android app module and a
-placeholder Compose navigation destination.
+It provides a workspace-scoped manual ledger for services, providers, assets,
+processes, dependencies, and readiness information, backed by local Room storage.
+Discovery is user-entered and never scans external systems.
 
 ## Get started
 
@@ -13,6 +14,6 @@ configuration guidance, and build/run instructions.
 ./gradlew clean assembleDebug testDebugUnitTest
 ```
 
-The local database (Room/SQLite) is intended to remain the source of truth.
-Firestore is reserved for cloud synchronization; synchronization is not
-implemented in this foundation.
+The local database (Room/SQLite) is the source of truth. Firestore is reserved
+for future cloud synchronization; external integrations are not enabled in the
+current workflow.
