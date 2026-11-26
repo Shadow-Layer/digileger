@@ -22,10 +22,15 @@ class OutboxSyncWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val application = applicationContext as? DigiLedgerApplication ?: return@withContext Result.failure()
+        val firebaseAuth = application.firebaseAuth ?: return@withContext Result.success()
+        if (firebaseAuth.currentUser == null) return@withContext Result.retry()
         if (!application.connectivityMonitor.state.value.canSynchronize) return@withContext Result.retry()
 
         try {
             application.workspaceRepository.workspaces().forEach { workspace ->
+                if (!application.firebaseWorkspaceAuthorization.canSynchronize(workspace.id.value)) {
+                    return@forEach
+                }
                 val report = application.synchronizeOutboxUseCase.execute(
                     workspace.id,
                     application.connectivityMonitor.state.value,

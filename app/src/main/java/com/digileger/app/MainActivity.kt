@@ -3,6 +3,10 @@ package com.digileger.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,27 +26,44 @@ import com.digileger.app.feature.continuity.ContinuityViewModel
 import com.digileger.app.feature.assessment.AssessmentScreen
 import com.digileger.app.feature.assessment.AssessmentViewModel
 import com.digileger.app.data.sync.OutboxSyncScheduler
+import com.digileger.app.feature.auth.FirebaseAuthenticationGate
 import com.digileger.domain.LedgerCategory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        OutboxSyncScheduler.schedule(this)
+        val digiLedgerApplication = application as DigiLedgerApplication
         val viewModel = ViewModelProvider(
             this,
-            (application as DigiLedgerApplication).ledgerViewModelFactory,
+            digiLedgerApplication.ledgerViewModelFactory,
         )[LedgerViewModel::class.java]
         val assessmentViewModel = ViewModelProvider(
             this,
-            (application as DigiLedgerApplication).assessmentViewModelFactory,
+            digiLedgerApplication.assessmentViewModelFactory,
         )[AssessmentViewModel::class.java]
         val continuityViewModel = ViewModelProvider(
             this,
-            (application as DigiLedgerApplication).continuityViewModelFactory,
+            digiLedgerApplication.continuityViewModelFactory,
         )[ContinuityViewModel::class.java]
+        val firebaseAuth = digiLedgerApplication.firebaseAuth
         setContent {
             MaterialTheme {
-                DigiLedgerNavigation(viewModel, assessmentViewModel, continuityViewModel)
+                if (firebaseAuth == null) {
+                    DigiLedgerNavigation(viewModel, assessmentViewModel, continuityViewModel)
+                } else {
+                    FirebaseAuthenticationGate(
+                        auth = firebaseAuth,
+                        onAuthenticated = {
+                            DigiLedgerNavigation(
+                                viewModel,
+                                assessmentViewModel,
+                                continuityViewModel,
+                                onSignOut = { firebaseAuth.signOut() },
+                            )
+                        },
+                        onSignedIn = { OutboxSyncScheduler.schedule(this@MainActivity) },
+                    )
+                }
             }
         }
     }
@@ -53,6 +74,7 @@ private fun DigiLedgerNavigation(
     viewModel: LedgerViewModel,
     assessmentViewModel: AssessmentViewModel,
     continuityViewModel: ContinuityViewModel,
+    onSignOut: (() -> Unit)? = null,
 ) {
     val navController = rememberNavController()
     val state by viewModel.state.collectAsState()
@@ -63,87 +85,101 @@ private fun DigiLedgerNavigation(
         assessmentViewModel.refresh(state.workspace?.id)
     }
 
-    NavHost(navController = navController, startDestination = "ledger") {
-        composable("ledger") {
-            LedgerOverviewScreen(
-                state = state,
-                viewModel = viewModel,
-                onDiscover = { category -> navController.navigate("discover/${category.name}") },
-                onOpenEntry = { recordId -> navController.navigate("entry/${recordId.value}") },
-                onAssess = {
-                    assessmentViewModel.refresh(state.workspace?.id)
-                    navController.navigate("assessment")
-                },
-                onContinuity = { navController.navigate("continuity") },
-            )
+    Column(modifier = Modifier.fillMaxSize()) {
+        onSignOut?.let { signOut ->
+            TextButton(
+                onClick = signOut,
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text("Sign out")
+            }
         }
-        composable("continuity") {
-            ContinuityScreen(
-                workspaceId = state.workspace?.id,
-                state = continuityState,
-                viewModel = continuityViewModel,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable("assessment") {
-            AssessmentScreen(
-                state = assessmentState,
-                viewModel = assessmentViewModel,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable("discover/{category}") { backStackEntry ->
-            val category = backStackEntry.arguments?.getString("category")
-                ?.let { name -> LedgerCategory.entries.firstOrNull { it.name == name && it.guided } }
-            if (category == null) {
-                TextButton(onClick = { navController.popBackStack() }) {
-                    Text("Unknown discovery category · Back")
-                }
-            } else {
-                LedgerEntryFormScreen(
+        NavHost(
+            navController = navController,
+            startDestination = "ledger",
+            modifier = Modifier.weight(1f),
+        ) {
+            composable("ledger") {
+                LedgerOverviewScreen(
                     state = state,
                     viewModel = viewModel,
-                    category = category,
-                    onSaved = { navController.popBackStack() },
+                    onDiscover = { category -> navController.navigate("discover/${category.name}") },
+                    onOpenEntry = { recordId -> navController.navigate("entry/${recordId.value}") },
+                    onAssess = {
+                        assessmentViewModel.refresh(state.workspace?.id)
+                        navController.navigate("assessment")
+                    },
+                    onContinuity = { navController.navigate("continuity") },
+                )
+            }
+            composable("continuity") {
+                ContinuityScreen(
+                    workspaceId = state.workspace?.id,
+                    state = continuityState,
+                    viewModel = continuityViewModel,
                     onBack = { navController.popBackStack() },
                 )
             }
-        }
-        composable("entry/{recordId}") { backStackEntry ->
-            val recordId = backStackEntry.arguments?.getString("recordId")
-            val entry = state.entries.firstOrNull { it.record.id.value == recordId }
-            LedgerEntryDetailScreen(
-                state = state,
-                viewModel = viewModel,
-                entry = entry,
-                onEdit = entry?.let { record ->
-                    { navController.navigate("edit/${record.record.id.value}") }
-                } ?: {},
-                onRelatedEntry = { related -> navController.navigate("entry/${related.value}") },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable("edit/{recordId}") { backStackEntry ->
-            val recordId = backStackEntry.arguments?.getString("recordId")
-            val entry = state.entries.firstOrNull { it.record.id.value == recordId }
-            if (entry == null) {
+            composable("assessment") {
+                AssessmentScreen(
+                    state = assessmentState,
+                    viewModel = assessmentViewModel,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("discover/{category}") { backStackEntry ->
+                val category = backStackEntry.arguments?.getString("category")
+                    ?.let { name -> LedgerCategory.entries.firstOrNull { it.name == name && it.guided } }
+                if (category == null) {
+                    TextButton(onClick = { navController.popBackStack() }) {
+                        Text("Unknown discovery category · Back")
+                    }
+                } else {
+                    LedgerEntryFormScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        category = category,
+                        onSaved = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
+            composable("entry/{recordId}") { backStackEntry ->
+                val recordId = backStackEntry.arguments?.getString("recordId")
+                val entry = state.entries.firstOrNull { it.record.id.value == recordId }
                 LedgerEntryDetailScreen(
                     state = state,
                     viewModel = viewModel,
-                    entry = null,
-                    onEdit = {},
+                    entry = entry,
+                    onEdit = entry?.let { record ->
+                        { navController.navigate("edit/${record.record.id.value}") }
+                    } ?: {},
                     onRelatedEntry = { related -> navController.navigate("entry/${related.value}") },
                     onBack = { navController.popBackStack() },
                 )
-            } else {
-                LedgerEntryFormScreen(
-                    state = state,
-                    viewModel = viewModel,
-                    category = entry.category,
-                    existingEntry = entry,
-                    onSaved = { navController.popBackStack() },
-                    onBack = { navController.popBackStack() },
-                )
+            }
+            composable("edit/{recordId}") { backStackEntry ->
+                val recordId = backStackEntry.arguments?.getString("recordId")
+                val entry = state.entries.firstOrNull { it.record.id.value == recordId }
+                if (entry == null) {
+                    LedgerEntryDetailScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        entry = null,
+                        onEdit = {},
+                        onRelatedEntry = { related -> navController.navigate("entry/${related.value}") },
+                        onBack = { navController.popBackStack() },
+                    )
+                } else {
+                    LedgerEntryFormScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        category = entry.category,
+                        existingEntry = entry,
+                        onSaved = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
         }
     }

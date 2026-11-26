@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberDocument(workspaceId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid);
+    }
+
+    function providerGrantDocument(workspaceId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/provider_grants/$(request.auth.uid);
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return signedIn()
+        && exists(memberDocument(workspaceId))
+        && get(memberDocument(workspaceId)).data.role in ['owner', 'member'];
+    }
+
+    function hasApprovedProviderGrant(workspaceId, permission) {
+      return signedIn()
+        && exists(providerGrantDocument(workspaceId))
+        && get(providerGrantDocument(workspaceId)).data.status == 'approved'
+        && get(providerGrantDocument(workspaceId)).data.permissions is list
+        && permission in get(providerGrantDocument(workspaceId)).data.permissions;
+    }
+
+    function canReadWorkspace(workspaceId) {
+      return isWorkspaceMember(workspaceId)
+        || hasApprovedProviderGrant(workspaceId, 'read')
+        || hasApprovedProviderGrant(workspaceId, 'write');
+    }
+
+    function canWriteWorkspace(workspaceId) {
+      return isWorkspaceMember(workspaceId)
+        || hasApprovedProviderGrant(workspaceId, 'write');
+    }
+
+    function validOperation(workspaceId, operationId) {
+      return request.resource.data.keys().hasAll(['operationId', 'workspaceId', 'payload'])
+        && request.resource.data.keys().hasOnly(['operationId', 'workspaceId', 'payload'])
+        && request.resource.data.operationId == operationId
+        && request.resource.data.workspaceId == workspaceId
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() > 0
+        && request.resource.data.payload.size() <= 900000;
+    }
+
+    match /workspaces/{workspaceId}/members/{memberUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == memberUid || isWorkspaceMember(workspaceId));
+      allow list: if isWorkspaceMember(workspaceId);
+      allow create, update, delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/provider_grants/{providerUid} {
+      allow get: if signedIn()
+        && (request.auth.uid == providerUid || isWorkspaceMember(workspaceId));
+      allow list: if isWorkspaceMember(workspaceId);
+      allow create, update, delete: if false;
+    }
+
+    match /workspaces/{workspaceId}/sync_operations/{operationId} {
+      allow get, list: if canReadWorkspace(workspaceId);
+      allow create: if canWriteWorkspace(workspaceId)
+        && validOperation(workspaceId, operationId);
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

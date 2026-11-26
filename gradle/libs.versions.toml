@@ -11,6 +11,8 @@ robolectric = "4.14.1"
 lifecycle = "2.8.7"
 firebase-ai = "18.2.0"
 firebase-firestore = "25.1.4"
+firebase-auth = "23.2.1"
+firebase-appcheck = "18.0.0"
 work = "2.10.0"
 google-services = "4.4.2"
 kotlinx-serialization = "1.7.3"
@@ -31,6 +33,10 @@ androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmode
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 firebase-ai = { module = "com.google.firebase:firebase-ai", version.ref = "firebase-ai" }
 firebase-firestore = { module = "com.google.firebase:firebase-firestore", version.ref = "firebase-firestore" }
+firebase-auth = { module = "com.google.firebase:firebase-auth", version.ref = "firebase-auth" }
+firebase-appcheck = { module = "com.google.firebase:firebase-appcheck", version.ref = "firebase-appcheck" }
+firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug", version.ref = "firebase-appcheck" }
+firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity", version.ref = "firebase-appcheck" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 firebase-ai-ksp-processor = { module = "com.google.firebase:firebase-ai-ksp-processor", version.ref = "firebase-ai-ksp-processor" }

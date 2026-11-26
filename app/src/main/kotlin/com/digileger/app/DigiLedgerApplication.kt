@@ -14,6 +14,7 @@ import com.digileger.app.data.local.RoomRecommendationRepository
 import com.digileger.app.data.local.RoomReconciliationRepository
 import com.digileger.app.data.local.RoomSynchronizationRepository
 import com.digileger.app.data.local.RoomWorkspaceRepository
+import com.digileger.app.data.security.FirebaseWorkspaceAuthorization
 import com.digileger.app.data.sync.AndroidConnectivityMonitor
 import com.digileger.app.data.sync.FirestoreSynchronizationBackend
 import com.digileger.app.feature.assessment.AssessmentViewModelFactory
@@ -23,9 +24,21 @@ import com.digileger.domain.ApprovalActorKind
 import com.digileger.domain.ApproverAuthorizer
 import com.digileger.domain.ReconcileConflictUseCase
 import com.digileger.domain.SynchronizeOutboxUseCase
+import com.digileger.app.security.FirebaseAppCheckInstaller
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
 class DigiLedgerApplication : Application() {
+    val firebaseAuth: FirebaseAuth? by lazy {
+        if (FirebaseApp.getApps(this).isEmpty()) null else FirebaseAuth.getInstance()
+    }
+
+    val firebaseWorkspaceAuthorization by lazy {
+        val auth = firebaseAuth ?: error("Firebase must be configured before authorizing cloud synchronization")
+        FirebaseWorkspaceAuthorization(auth, FirebaseFirestore.getInstance())
+    }
+
     private val database by lazy {
         Room.databaseBuilder(
             applicationContext,
@@ -58,6 +71,9 @@ class DigiLedgerApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (FirebaseApp.getApps(this).isNotEmpty()) {
+            FirebaseAppCheckInstaller.install()
+        }
         connectivityMonitor.start()
     }
 
