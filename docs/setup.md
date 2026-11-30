@@ -1,8 +1,19 @@
 # Development setup
 
+**Status:** Current repository setup
+**Last reconciled:** 2026-11-30
+
+## Repository modules
+
+- `domain` - pure Kotlin domain entities, invariants, use cases, and repository contracts.
+- `app` - Android UI, Room adapters, Firebase adapters, authentication, App Check, and synchronization.
+- `firebase` - Firestore rules and emulator tests.
+- `docs` - product and operational documentation.
+
 ## Requirements
 
-- JDK 17. Gradle is configured to compile source and bytecode for Java 17.
+- JDK for Gradle. `domain` uses JVM toolchain 21. Android app source and bytecode compatibility are Java 17. JDK 21 is suitable for the domain toolchain and JDK 17-compatible Android compilation; use JDK 17 or 21 if installed and compatible with the wrapper.
+- The repository's Gradle wrapper is Gradle 8.11.1.
 - Android Studio with Android SDK Platform 35 and Android SDK Build-Tools
   installed. Set `ANDROID_HOME` or `ANDROID_SDK_ROOT` to the SDK location, or
   use Android Studio's SDK configuration.
@@ -18,7 +29,24 @@ Gradle itself is pinned by the repository wrapper.
 From the repository root:
 
 ```shell
-./gradlew clean assembleDebug testDebugUnitTest
+./gradlew clean
+./gradlew :domain:test
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
+```
+
+To build the release APK without claiming deployment readiness:
+
+```shell
+./gradlew :app:assembleRelease
+```
+
+To run the modules/lint used by the acceptance evidence:
+
+```shell
+./gradlew :app:lintDebug :app:lintRelease
+npm ci
+npm run test:rules
 ```
 
 To install the debug build on a connected emulator or device:
@@ -28,6 +56,56 @@ To install the debug build on a connected emulator or device:
 ```
 
 On Windows, use `gradlew.bat` with the same task names.
+
+## Repository setup
+
+```shell
+git clone <repository-url>
+cd digileger
+./gradlew tasks
+```
+
+No application-level environment variables are required for local-only use.
+The Google Services plugin is absent from activation unless
+`app/google-services.json` exists.
+
+## Individual module builds
+
+```shell
+./gradlew :domain:build
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+```
+
+Android source compatibility is Java 17. The domain JVM toolchain is 21, so a
+developer can have JDK 21 available even though Android compilation targets
+Java 17 bytecode. The repository currently does not add a toolchain for the app.
+
+## Clean and rebuild
+
+```shell
+./gradlew clean
+./gradlew :domain:test :app:testDebugUnitTest :app:assembleDebug
+```
+
+Remove no repository source or build configuration to clear dependencies.
+Android Studio SDK configuration and Gradle cache state are the normal local
+recovery points.
+
+## Debugging common failures
+
+- `SDK location not found`: set `ANDROID_HOME` or `ANDROID_SDK_ROOT`, or configure
+  the Android SDK in Android Studio.
+- `Google services`/`google-services.json` warning: expected until Firebase is
+  configured; it does not block local-only use.
+- JDK compatibility error: verify the Gradle launcher JDK and Android
+  source/target levels above.
+- Emulator/device unavailable: automated tests and builds can still run, but
+  UI and physical AI/sync behavior remain Not Verified.
+- Firestore emulator test failure: run `npm ci`, ensure Java/ports are available,
+  and rerun `npm run test:rules`.
+- App starts but synchronization does not run: verify sign-in, workspace
+  membership/provider grant, validated network, and Firebase App Check.
 
 ## Firebase configuration
 

@@ -1,19 +1,51 @@
 # DigiLedger
 
-DigiLedger is a native Android application built with Kotlin and Jetpack Compose.
-It provides a workspace-scoped manual ledger for services, providers, assets,
-processes, dependencies, and readiness information, backed by local Room storage.
-Discovery is user-entered and never scans external systems.
+**BuildHybridAI / DigiLedger** is a native Android MVP for workspace-scoped
+digital-services assessment and preparedness. The app lets a user build a
+ledger, assess evidence, review AI-assisted findings and recommendations, and
+maintain an approved local continuity reserve.
 
-## Get started
+**Status:** Reconciled MVP implementation with automated verification.
+**Approved baseline:** [Reconciled MVP Baseline](docs/superpowers/specs/2026-11-25-reconciled-mvp-baseline.md)
+**Implementation evidence:** [Reconciled MVP Acceptance Evidence](docs/acceptance/reconciled-mvp-evidence.md)
 
-See [docs/setup.md](docs/setup.md) for JDK and Android SDK requirements, Firebase
-configuration guidance, and build/run instructions.
+## Documentation
+
+- [Product definition](docs/product.md)
+- [Architecture](docs/architecture.md)
+- [Domain and data model](docs/data-model.md)
+- [AI and Firebase integration](docs/ai-firebase.md)
+- [Offline and synchronization](docs/offline-sync.md)
+- [Security and privacy](docs/security.md)
+- [Development and build setup](docs/setup.md)
+- [Testing and quality assurance](docs/testing.md)
+- [Deployment and demonstration](docs/deployment.md)
+- [Traceability](docs/traceability.md)
+- [Limitations and outstanding work](docs/limitations.md)
+
+## What is implemented
+
+- Kotlin and Jetpack Compose Android application.
+- Room/SQLite as the local operational source of truth.
+- Workspace-scoped ledger discovery and relationship inspection.
+- Assessment findings, evidence status, recommendations, and human approval.
+- Approved continuity retrieval and durable offline operational updates.
+- Transactional synchronization outbox, acknowledgements, conflicts, and
+  human reconciliation.
+- Firebase Authentication gate, App Check providers, Firestore synchronization,
+  and strict on-device/cloud Firebase AI Logic adapters.
+
+These integrations must be distinguished from live runtime verification:
+see [acceptance evidence](docs/acceptance/reconciled-mvp-evidence.md) and
+[limitations](docs/limitations.md).
+
+## Quick start
 
 ```shell
-./gradlew clean assembleDebug testDebugUnitTest
+./gradlew :domain:test :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ```
 
-The local database (Room/SQLite) is the source of truth. Firestore is reserved
-for future cloud synchronization; external integrations are not enabled in the
-current workflow.
+Firebase is optional for local-only use. The Google Services plugin is enabled
+only when `app/google-services.json` exists. See [setup](docs/setup.md) before
+enabling cloud features.

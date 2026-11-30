@@ -1,5 +1,38 @@
 # Architecture Boundaries
 
+**Status:** Implemented architecture plus approved future boundaries
+**Last reconciled:** 2026-11-30
+
+For product scope, see [product.md](product.md). For synchronization behavior,
+see [offline-sync.md](offline-sync.md).
+
+## High-level architecture
+
+```mermaid
+flowchart LR
+    UI[Compose screens and ViewModels] --> DOM[Pure Kotlin domain workflows]
+    DOM --> LR[Repository interfaces]
+    LR --> ROOM[Room/SQLite]
+    LR --> SYNC[Sync repository adapters]
+    DOM --> AI[AI adapter interface]
+    AI --> ODAI[Strict on-device executor]
+    AI --> CAI[Strict cloud executor]
+    SYNC --> WM[WorkManager]
+    WM --> FB[Firestore operations]
+    AUTH[Firebase Auth] --> GATE[Authentication gate]
+    APPCHECK[App Check] --> FB
+    GATE --> UI
+```
+
+## Runtime entry points
+
+- `app/src/main/java/com/digileger/app/MainActivity.kt` owns Compose navigation
+  and authentication gate selection.
+- `DigiLedgerApplication` owns the Room database, repositories, connectivity
+  monitor, Firebase authorization, synchronization use case, and ViewModels.
+- `domain` owns canonical entities and workflows independent of Android SDK
+  implementation types.
+
 - `app` owns Android startup and Jetpack Compose presentation.
 - `app.data.local` implements local repository contracts with Room/SQLite.
 - `domain` owns canonical entities, invariants, use-case contracts, and repository interfaces.
@@ -15,7 +48,7 @@
 - UI and domain code preserve confirmed, proposed, unknown, stale, and unverified information as distinct states.
 - The app starts from a local Room database and exposes a workspace-scoped manual ledger workflow; discovery does not scan or connect to external systems.
 - New and edited ledger records remain unverified until a person explicitly confirms them. Unknown and stale records retain separate status labels.
-- Assessment sessions, findings, evidence/ledger references, recommendations, and approval history are stored locally in Room. Database version 2 adds these tables through a preserving migration from version 1.
+- Assessment sessions, findings, evidence/ledger references, recommendations, and approval history are stored locally in Room. Database version 2 adds these tables through a preserving migration from version 1, and database version 3 adds conflict resolution fields.
 - Continuity mode reads only procedures and operational records marked approved and confirmed. Reserve freshness is current only when operational records are current and every selected procedure has a valid synchronization time within seven days; stale, unknown, and unverified states remain visible.
 - Local continuity observations are non-consequential updates attached to an approved record. They are stored as pending outbox operations and never overwrite the approved record; the observation and pending operation are recovered together after restart.
 - Continuity activation checks Android's validated network state, but approved procedures and records are retrieved from Room without network or AI dependencies.
