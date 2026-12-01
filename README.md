@@ -39,6 +39,19 @@ These integrations must be distinguished from live runtime verification:
 see [acceptance evidence](docs/acceptance/reconciled-mvp-evidence.md) and
 [limitations](docs/limitations.md).
 
+## IP-01 emergency incident intake
+
+- A local workspace can report a provider-neutral email or other service
+  disruption while signed out of Firebase.
+- Incidents preserve missing diagnostic answers as unknown/null and produce a
+  conservative proposed cause assessment.
+- Incidents are stored in Room with composite workspace/incident identity and
+  can be linked to an impact assessment in a separate transaction.
+- Incident persistence is local-only; it does not create a synchronization
+  outbox operation.
+- Live Firebase, Copilot, Android UI, and provider-status verification remain
+  outside current evidence.
+
 ## Quick start
 
 ```shell

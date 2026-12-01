@@ -58,6 +58,7 @@ data class Assessment(
     val workspaceId: WorkspaceId,
     val title: String,
     val createdAtMillis: Long,
+    val incidentId: RecordId? = null,
 )
 data class Finding(
     val record: LedgerRecord,

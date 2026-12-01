@@ -27,6 +27,11 @@ import com.digileger.app.feature.assessment.AssessmentScreen
 import com.digileger.app.feature.assessment.AssessmentViewModel
 import com.digileger.app.data.sync.OutboxSyncScheduler
 import com.digileger.app.feature.auth.FirebaseAuthenticationGate
+import com.digileger.app.feature.incident.IncidentScreen
+import com.digileger.app.feature.incident.IncidentViewModel
+import com.digileger.app.feature.continuity.ContinuityProgramScreen
+import com.digileger.app.feature.continuity.ContinuityProgramViewModel
+import com.digileger.domain.RecordId
 import com.digileger.domain.LedgerCategory
 
 class MainActivity : ComponentActivity() {
@@ -45,20 +50,37 @@ class MainActivity : ComponentActivity() {
             this,
             digiLedgerApplication.continuityViewModelFactory,
         )[ContinuityViewModel::class.java]
+        val incidentViewModel = ViewModelProvider(
+            this,
+            digiLedgerApplication.incidentViewModelFactory,
+        )[IncidentViewModel::class.java]
+        val continuityProgramViewModel = ViewModelProvider(
+            this,
+            digiLedgerApplication.continuityProgramViewModelFactory,
+        )[ContinuityProgramViewModel::class.java]
         val firebaseAuth = digiLedgerApplication.firebaseAuth
         setContent {
             MaterialTheme {
                 if (firebaseAuth == null) {
-                    DigiLedgerNavigation(viewModel, assessmentViewModel, continuityViewModel)
+                    DigiLedgerNavigation(
+                        viewModel,
+                        assessmentViewModel,
+                        continuityViewModel,
+                        incidentViewModel,
+                        continuityProgramViewModel,
+                    )
                 } else {
                     FirebaseAuthenticationGate(
                         auth = firebaseAuth,
-                        onAuthenticated = {
+                        onAuthenticated = { onSignInRequested ->
                             DigiLedgerNavigation(
                                 viewModel,
                                 assessmentViewModel,
                                 continuityViewModel,
+                                incidentViewModel,
+                                continuityProgramViewModel,
                                 onSignOut = { firebaseAuth.signOut() },
+                                onSignIn = onSignInRequested,
                             )
                         },
                         onSignedIn = { OutboxSyncScheduler.schedule(this@MainActivity) },
@@ -74,15 +96,22 @@ private fun DigiLedgerNavigation(
     viewModel: LedgerViewModel,
     assessmentViewModel: AssessmentViewModel,
     continuityViewModel: ContinuityViewModel,
+    incidentViewModel: IncidentViewModel,
+    continuityProgramViewModel: ContinuityProgramViewModel,
     onSignOut: (() -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null,
 ) {
     val navController = rememberNavController()
     val state by viewModel.state.collectAsState()
     val assessmentState by assessmentViewModel.state.collectAsState()
     val continuityState by continuityViewModel.state.collectAsState()
+    val continuityProgramState by continuityProgramViewModel.state.collectAsState()
     LaunchedEffect(viewModel) { viewModel.refresh() }
     LaunchedEffect(assessmentViewModel, state.workspace?.id) {
         assessmentViewModel.refresh(state.workspace?.id)
+    }
+    LaunchedEffect(continuityProgramViewModel, state.workspace?.id) {
+        continuityProgramViewModel.refresh(state.workspace?.id)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -92,6 +121,14 @@ private fun DigiLedgerNavigation(
                 modifier = Modifier.align(Alignment.End),
             ) {
                 Text("Sign out")
+            }
+        }
+        onSignIn?.let { signIn ->
+            TextButton(
+                onClick = signIn,
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text("Sign in to sync")
             }
         }
         NavHost(
@@ -110,6 +147,23 @@ private fun DigiLedgerNavigation(
                         navController.navigate("assessment")
                     },
                     onContinuity = { navController.navigate("continuity") },
+                    onReportIncident = { navController.navigate("incident") },
+                    onContinuityProgram = { navController.navigate("continuity-program") },
+                )
+            }
+            composable("incident") {
+                IncidentScreen(
+                    workspaceId = state.workspace?.id,
+                    viewModel = incidentViewModel,
+                    onContinueToAssessment = { incidentId ->
+                        assessmentViewModel.refresh(state.workspace?.id)
+                        assessmentViewModel.createAssessment(
+                            title = "Incident impact assessment",
+                            incidentId = incidentId,
+                        )
+                        navController.navigate("assessment")
+                    },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable("continuity") {
@@ -117,6 +171,13 @@ private fun DigiLedgerNavigation(
                     workspaceId = state.workspace?.id,
                     state = continuityState,
                     viewModel = continuityViewModel,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("continuity-program") {
+                ContinuityProgramScreen(
+                    state = continuityProgramState,
+                    viewModel = continuityProgramViewModel,
                     onBack = { navController.popBackStack() },
                 )
             }

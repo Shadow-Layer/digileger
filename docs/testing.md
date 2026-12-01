@@ -7,6 +7,22 @@ Existing evidence is summarized in
 
 ## Executed evidence
 
+### IP-01 session evidence
+
+The 2026-11-30 implementation session used JDK 21 and Android SDK 35. It
+verified incident domain tests, incident Room persistence and migration tests,
+signed-out local-access policy tests, incident ViewModel tests, and the debug
+APK assembly. Live Firebase, provider status, Copilot runtime, emulator UI,
+and physical offline behavior remain Not Verified.
+
+### IP-02 through IP-07 evidence
+
+The continuity implementation added deterministic domain tests for email
+impact proposals, recovery validation, task evidence, registry reuse and
+readiness derivation. Room persistence tests cover restart, workspace
+isolation and v3-to-v10 migration preservation. Live device UI and external
+provider evidence remain Not Verified.
+
 The acceptance record reports:
 
 - 43 app tests and 30 domain tests passing for the recorded run.

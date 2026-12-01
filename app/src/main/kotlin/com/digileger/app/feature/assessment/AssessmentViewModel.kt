@@ -83,7 +83,7 @@ class AssessmentViewModel(
         submit { loadSnapshot(workspaceId, selectedAssessmentId) }
     }
 
-    fun createAssessment(title: String): Boolean {
+    fun createAssessment(title: String, incidentId: RecordId? = null): Boolean {
         val workspaceId = mutableState.value.workspaceId
             ?: return showError("Choose a workspace first")
         val cleanTitle = title.trim()
@@ -93,6 +93,7 @@ class AssessmentViewModel(
             workspaceId = workspaceId,
             title = cleanTitle,
             createdAtMillis = clock(),
+            incidentId = incidentId,
         )
         submit {
             assessmentRepository.saveAssessment(assessment)

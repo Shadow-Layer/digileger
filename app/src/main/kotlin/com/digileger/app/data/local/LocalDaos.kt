@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import com.digileger.domain.*
 
 @Dao
 interface WorkspaceDao {
@@ -135,12 +136,36 @@ interface ConflictDao {
 }
 
 @Dao
+interface IncidentDao {
+    @Insert
+    fun insert(incident: IncidentEntity)
+
+    @Query("SELECT * FROM incident_records WHERE workspaceId = :workspaceId AND id = :incidentId")
+    fun find(workspaceId: String, incidentId: String): IncidentEntity?
+
+    @Query("SELECT * FROM incident_records WHERE workspaceId = :workspaceId ORDER BY createdAtMillis, id")
+    fun incidents(workspaceId: String): List<IncidentEntity>
+}
+
+@Dao
 interface AssessmentDao {
     @Upsert
     fun upsert(assessment: AssessmentEntity)
 
     @Query("SELECT * FROM assessments WHERE workspaceId = :workspaceId ORDER BY createdAtMillis, id")
     fun assessments(workspaceId: String): List<AssessmentEntity>
+
+    @Insert
+    fun insertIncidentLink(link: IncidentAssessmentLinkEntity)
+
+    @Query(
+        "SELECT * FROM incident_assessment_links " +
+            "WHERE workspaceId = :workspaceId AND assessmentId = :assessmentId",
+    )
+    fun incidentLink(workspaceId: String, assessmentId: String): IncidentAssessmentLinkEntity?
+
+    @Query("SELECT * FROM incident_assessment_links WHERE workspaceId = :workspaceId")
+    fun incidentLinks(workspaceId: String): List<IncidentAssessmentLinkEntity>
 
     @Upsert
     fun upsert(finding: AssessmentFindingEntity)
@@ -150,6 +175,55 @@ interface AssessmentDao {
 
     @Query("SELECT * FROM assessment_findings WHERE workspaceId = :workspaceId AND id = :id")
     fun findFinding(workspaceId: String, id: String): AssessmentFindingEntity?
+}
+
+@Dao
+interface ContinuityExtensionDao {
+    @Upsert fun upsertImpact(proposal: ImpactProposalEntity)
+    @Query("SELECT * FROM impact_proposals WHERE workspaceId=:workspaceId AND id=:id")
+    fun findImpact(workspaceId: String, id: String): ImpactProposalEntity?
+    @Query("SELECT * FROM impact_proposals WHERE workspaceId=:workspaceId")
+    fun impacts(workspaceId: String): List<ImpactProposalEntity>
+
+    @Upsert fun upsertRecovery(option: RecoveryOptionEntity)
+    @Query("SELECT * FROM recovery_options WHERE workspaceId=:workspaceId AND id=:id")
+    fun findRecovery(workspaceId: String, id: String): RecoveryOptionEntity?
+    @Query("SELECT * FROM recovery_options WHERE workspaceId=:workspaceId")
+    fun recoveries(workspaceId: String): List<RecoveryOptionEntity>
+
+    @Upsert fun upsertTask(task: ContingencyTaskEntity)
+    @Query("SELECT * FROM contingency_tasks WHERE workspaceId=:workspaceId AND id=:id")
+    fun findTask(workspaceId: String, id: String): ContingencyTaskEntity?
+    @Query("SELECT * FROM contingency_tasks WHERE workspaceId=:workspaceId")
+    fun tasks(workspaceId: String): List<ContingencyTaskEntity>
+    @Insert fun insertTaskApproval(approval: ContingencyTaskApprovalEntity): Long
+    @Query("SELECT * FROM contingency_task_approvals WHERE workspaceId=:workspaceId")
+    fun taskApprovals(workspaceId: String): List<ContingencyTaskApprovalEntity>
+
+    @Upsert fun upsertFunction(function: BusinessFunctionEntity)
+    @Upsert fun upsertProcess(process: RegisteredProcessEntity)
+    @Upsert fun upsertService(service: RegistryServiceEntity)
+    @Upsert fun upsertRelationship(relationship: ServiceRelationshipEntity)
+    @Query("SELECT * FROM business_functions WHERE workspaceId=:workspaceId")
+    fun functions(workspaceId: String): List<BusinessFunctionEntity>
+    @Query("SELECT * FROM registered_processes WHERE workspaceId=:workspaceId")
+    fun processes(workspaceId: String): List<RegisteredProcessEntity>
+    @Query("SELECT * FROM registry_services WHERE workspaceId=:workspaceId")
+    fun services(workspaceId: String): List<RegistryServiceEntity>
+    @Query("SELECT * FROM service_relationships WHERE workspaceId=:workspaceId")
+    fun relationships(workspaceId: String): List<ServiceRelationshipEntity>
+
+    @Upsert fun upsertPlan(plan: ContingencyPlanEntity)
+    @Query("SELECT * FROM contingency_plans WHERE workspaceId=:workspaceId AND id=:id")
+    fun findPlan(workspaceId: String, id: String): ContingencyPlanEntity?
+    @Query("SELECT * FROM contingency_plans WHERE workspaceId=:workspaceId")
+    fun plans(workspaceId: String): List<ContingencyPlanEntity>
+
+    @Upsert fun upsertReadiness(readiness: ContingencyReadinessEntity)
+    @Query("SELECT * FROM contingency_readiness WHERE workspaceId=:workspaceId AND id=:id")
+    fun findReadiness(workspaceId: String, id: String): ContingencyReadinessEntity?
+    @Query("SELECT * FROM contingency_readiness WHERE workspaceId=:workspaceId")
+    fun readiness(workspaceId: String): List<ContingencyReadinessEntity>
 }
 
 @Dao

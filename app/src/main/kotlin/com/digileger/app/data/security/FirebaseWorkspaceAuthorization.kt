@@ -10,6 +10,19 @@ enum class AuthenticationGateState {
     AUTHENTICATED,
 }
 
+data class AccessCapabilities(
+    val localAccessAvailable: Boolean,
+    val authenticatedCloudIdentityAvailable: Boolean,
+)
+
+fun resolveAccessCapabilities(
+    firebaseConfigured: Boolean,
+    userId: String?,
+): AccessCapabilities = AccessCapabilities(
+    localAccessAvailable = true,
+    authenticatedCloudIdentityAvailable = firebaseConfigured && !userId.isNullOrBlank(),
+)
+
 fun resolveAuthenticationGate(
     firebaseConfigured: Boolean,
     userId: String?,

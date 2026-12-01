@@ -7,6 +7,11 @@
 Room/SQLite is the operational source of truth. Ledger mutations and eligible
 outbox operations are committed transactionally where implemented.
 
+IP-01 incident records are also local-authoritative and are not inserted into
+the synchronization outbox. They remain Room-only until a later approved
+incident synchronization package defines an explicit payload and conflict
+behavior.
+
 ## Offline capture
 
 - Ledger entries create pending operations.

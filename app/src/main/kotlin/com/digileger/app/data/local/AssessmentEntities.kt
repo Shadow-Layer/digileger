@@ -35,6 +35,31 @@ data class AssessmentEntity(
 )
 
 @Entity(
+    tableName = "incident_assessment_links",
+    primaryKeys = ["workspaceId", "assessmentId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = AssessmentEntity::class,
+            parentColumns = ["workspaceId", "id"],
+            childColumns = ["workspaceId", "assessmentId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = IncidentEntity::class,
+            parentColumns = ["workspaceId", "id"],
+            childColumns = ["workspaceId", "incidentId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["workspaceId", "incidentId"])],
+)
+data class IncidentAssessmentLinkEntity(
+    val workspaceId: String,
+    val assessmentId: String,
+    val incidentId: String,
+)
+
+@Entity(
     tableName = "assessment_findings",
     primaryKeys = ["workspaceId", "id"],
     foreignKeys = [

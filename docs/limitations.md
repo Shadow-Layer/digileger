@@ -5,6 +5,16 @@
 
 ## Known limitations
 
+- IP-01 incident intake is implemented and unit-tested, but its Compose journey
+  has not been demonstrated on an Android emulator or physical device.
+- Incident synchronization, Copilot/Copilot SDK backend integration, provider
+  status lookup, and external recovery automation are not implemented.
+- IP-02 through IP-07 implement local deterministic workflows and persistence;
+  live Copilot proposals, provider compatibility, provider monitoring and
+  external task execution remain unimplemented.
+- Readiness can be recorded locally, but external test evidence and live
+  provider verification are not monitored or confirmed automatically.
+
 - No live Firebase project configuration or `google-services.json` is present.
 - Live Firebase Authentication is Not Verified.
 - App Check provider code exists, but live token acquisition/enforcement is

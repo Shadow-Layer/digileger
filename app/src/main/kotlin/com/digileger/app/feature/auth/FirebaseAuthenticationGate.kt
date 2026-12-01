@@ -31,10 +31,12 @@ import com.google.firebase.auth.FirebaseAuth
 @Composable
 fun FirebaseAuthenticationGate(
     auth: FirebaseAuth,
-    onAuthenticated: @Composable () -> Unit,
+    onAuthenticated: @Composable (onSignInRequested: (() -> Unit)) -> Unit,
     onSignedIn: () -> Unit,
 ) {
     var user by remember(auth) { mutableStateOf(auth.currentUser) }
+    var signedOutUserRequestedLocalMode by remember(auth) { mutableStateOf(false) }
+    var signInRequestedFromLocalMode by remember(auth) { mutableStateOf(false) }
     DisposableEffect(auth) {
         val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
         auth.addAuthStateListener(listener)
@@ -42,17 +44,32 @@ fun FirebaseAuthenticationGate(
     }
 
     when (resolveAuthenticationGate(firebaseConfigured = true, userId = user?.uid)) {
-        AuthenticationGateState.LOCAL_ONLY -> onAuthenticated()
-        AuthenticationGateState.SIGN_IN_REQUIRED -> FirebaseSignInScreen(auth)
+        AuthenticationGateState.LOCAL_ONLY -> onAuthenticated {}
+        AuthenticationGateState.SIGN_IN_REQUIRED -> {
+            if (signedOutUserRequestedLocalMode && !signInRequestedFromLocalMode) {
+                onAuthenticated { signInRequestedFromLocalMode = true }
+            } else {
+                FirebaseSignInScreen(
+                    auth = auth,
+                    onContinueLocally = {
+                        signedOutUserRequestedLocalMode = true
+                        signInRequestedFromLocalMode = false
+                    },
+                )
+            }
+        }
         AuthenticationGateState.AUTHENTICATED -> {
             LaunchedEffect(user?.uid) { onSignedIn() }
-            onAuthenticated()
+            onAuthenticated {}
         }
     }
 }
 
 @Composable
-private fun FirebaseSignInScreen(auth: FirebaseAuth) {
+private fun FirebaseSignInScreen(
+    auth: FirebaseAuth,
+    onContinueLocally: () -> Unit,
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isCreatingAccount by remember { mutableStateOf(false) }
@@ -122,6 +139,9 @@ private fun FirebaseSignInScreen(auth: FirebaseAuth) {
             enabled = !isLoading,
         ) {
             Text("Create account")
+        }
+        TextButton(onClick = onContinueLocally, enabled = !isLoading) {
+            Text("Continue locally")
         }
         if (isLoading) CircularProgressIndicator()
         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }

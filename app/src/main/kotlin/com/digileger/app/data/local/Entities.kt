@@ -9,6 +9,7 @@ import androidx.room.TypeConverter
 import com.digileger.domain.Freshness
 import com.digileger.domain.ApprovalActorKind
 import com.digileger.domain.ApprovalDecision
+import com.digileger.domain.IncidentCause
 import com.digileger.domain.FindingSeverity
 import com.digileger.domain.Provenance
 import com.digileger.domain.ReconciliationDecision
@@ -16,6 +17,14 @@ import com.digileger.domain.RecommendationStatus
 import com.digileger.domain.RecordState
 import com.digileger.domain.SyncState
 import com.digileger.domain.Verification
+import com.digileger.domain.ImpactProposalStatus
+import com.digileger.domain.ImpactRelationshipKind
+import com.digileger.domain.RecoveryOptionType
+import com.digileger.domain.ProposalApprovalStatus
+import com.digileger.domain.ContingencyTaskStatus
+import com.digileger.domain.RegistryCriticality
+import com.digileger.domain.PreparationPlanStatus
+import com.digileger.domain.ReadinessStatus
 
 @Entity(tableName = "workspaces")
 data class WorkspaceEntity(
@@ -117,6 +126,36 @@ data class ConflictEntity(
     @ColumnInfo(name = "resolved_at_millis") val resolvedAtMillis: Long? = null,
 )
 
+@Entity(
+    tableName = "incident_records",
+    primaryKeys = ["workspaceId", "id"],
+    foreignKeys = [
+        ForeignKey(
+            entity = WorkspaceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["workspaceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("workspaceId")],
+)
+data class IncidentEntity(
+    val id: String,
+    val workspaceId: String,
+    val provenance: Provenance,
+    val verification: Verification,
+    val freshness: Freshness,
+    val state: RecordState,
+    val cause: IncidentCause,
+    val causeExplanation: String,
+    val causeProvenance: Provenance,
+    val causeVerification: Verification,
+    val createdAtMillis: Long,
+    val updatedAtMillis: Long,
+    val reportedByActorId: String,
+    val payload: String,
+)
+
 class LocalConverters {
     @TypeConverter
     fun approvalDecisionFromStorage(value: String?): ApprovalDecision? = value?.let(ApprovalDecision::valueOf)
@@ -179,4 +218,27 @@ class LocalConverters {
 
     @TypeConverter
     fun reconciliationDecisionToStorage(value: ReconciliationDecision?): String? = value?.name
+
+    @TypeConverter
+    fun incidentCauseFromStorage(value: String): IncidentCause = IncidentCause.valueOf(value)
+
+    @TypeConverter
+    fun incidentCauseToStorage(value: IncidentCause): String = value.name
+
+    @TypeConverter fun impactProposalStatusFromStorage(value: String) = ImpactProposalStatus.valueOf(value)
+    @TypeConverter fun impactProposalStatusToStorage(value: ImpactProposalStatus) = value.name
+    @TypeConverter fun impactRelationshipKindFromStorage(value: String) = ImpactRelationshipKind.valueOf(value)
+    @TypeConverter fun impactRelationshipKindToStorage(value: ImpactRelationshipKind) = value.name
+    @TypeConverter fun recoveryOptionTypeFromStorage(value: String) = RecoveryOptionType.valueOf(value)
+    @TypeConverter fun recoveryOptionTypeToStorage(value: RecoveryOptionType) = value.name
+    @TypeConverter fun proposalApprovalStatusFromStorage(value: String) = ProposalApprovalStatus.valueOf(value)
+    @TypeConverter fun proposalApprovalStatusToStorage(value: ProposalApprovalStatus) = value.name
+    @TypeConverter fun contingencyTaskStatusFromStorage(value: String) = ContingencyTaskStatus.valueOf(value)
+    @TypeConverter fun contingencyTaskStatusToStorage(value: ContingencyTaskStatus) = value.name
+    @TypeConverter fun registryCriticalityFromStorage(value: String) = RegistryCriticality.valueOf(value)
+    @TypeConverter fun registryCriticalityToStorage(value: RegistryCriticality) = value.name
+    @TypeConverter fun preparationPlanStatusFromStorage(value: String) = PreparationPlanStatus.valueOf(value)
+    @TypeConverter fun preparationPlanStatusToStorage(value: PreparationPlanStatus) = value.name
+    @TypeConverter fun readinessStatusFromStorage(value: String) = ReadinessStatus.valueOf(value)
+    @TypeConverter fun readinessStatusToStorage(value: ReadinessStatus) = value.name
 }

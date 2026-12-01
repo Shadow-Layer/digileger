@@ -10,6 +10,11 @@ Without Firebase, the app is local-only.
 
 Live Firebase Authentication is Not Verified.
 
+IP-01 permits local navigation and Room incident capture while Firebase is
+configured but signed out. This is local-device access, not cloud access.
+Sign-in availability does not grant workspace membership; synchronization still
+requires separately verified workspace membership or provider authorization.
+
 ## Authorization
 
 Firestore allows workspace members (`owner` or `member`) and approved provider

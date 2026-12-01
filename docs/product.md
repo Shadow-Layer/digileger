@@ -85,6 +85,14 @@ provider administration are deferred.
 
 ## Explicit exclusions
 
+## IP-01 emergency incident intake
+
+The first incident-response journey allows a local workspace to report an email
+or other service disruption, preserve unknown and skipped answers, and hand the
+saved incident into an impact assessment. Provider names are user-entered and
+provider-neutral. The incident cause is a proposed, unverified rule-based
+assessment, not a confirmed diagnosis or provider-status result.
+
 The MVP excludes autonomous infrastructure modification or recovery;
 DNS/certificate/server/cloud changes; live Microsoft Graph or payment-platform
 integration; automatic network/device/service discovery; vulnerability

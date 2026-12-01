@@ -20,22 +20,55 @@ import java.util.Base64
 
 class RoomAssessmentRepository(private val database: LocalDatabase) : AssessmentRepository {
     override fun assessments(workspaceId: WorkspaceId): List<Assessment> =
-        database.assessmentDao().assessments(workspaceId.value).map {
-            Assessment(RecordId(it.id), WorkspaceId(it.workspaceId), it.title, it.createdAtMillis)
+        database.assessmentDao().assessments(workspaceId.value).map { entity ->
+            val incidentId = database.assessmentDao()
+                .incidentLink(workspaceId.value, entity.id)
+                ?.incidentId
+                ?.let(::RecordId)
+            Assessment(
+                id = RecordId(entity.id),
+                workspaceId = WorkspaceId(entity.workspaceId),
+                title = entity.title,
+                createdAtMillis = entity.createdAtMillis,
+                incidentId = incidentId,
+            )
         }
 
     override fun saveAssessment(assessment: Assessment) {
         require(assessment.id.value.isNotBlank()) { "Assessment identifier is required" }
         require(assessment.workspaceId.value.isNotBlank()) { "Assessment workspace is required" }
         require(assessment.title.isNotBlank()) { "Assessment title is required" }
-        database.assessmentDao().upsert(
-            AssessmentEntity(
-                id = assessment.id.value,
-                workspaceId = assessment.workspaceId.value,
-                title = assessment.title.trim(),
-                createdAtMillis = assessment.createdAtMillis,
-            ),
-        )
+        database.runInTransaction {
+            val workspaceId = assessment.workspaceId.value
+            val incidentId = assessment.incidentId?.value
+            if (incidentId != null) {
+                require(database.incidentDao().find(workspaceId, incidentId) != null) {
+                    "Assessment incident must belong to this workspace"
+                }
+                val existingLink = database.assessmentDao().incidentLink(workspaceId, assessment.id.value)
+                require(existingLink == null || existingLink.incidentId == incidentId) {
+                    "Assessment is already linked to a different incident"
+                }
+            }
+
+            database.assessmentDao().upsert(
+                AssessmentEntity(
+                    id = assessment.id.value,
+                    workspaceId = workspaceId,
+                    title = assessment.title.trim(),
+                    createdAtMillis = assessment.createdAtMillis,
+                ),
+            )
+            if (incidentId != null && database.assessmentDao().incidentLink(workspaceId, assessment.id.value) == null) {
+                database.assessmentDao().insertIncidentLink(
+                    IncidentAssessmentLinkEntity(
+                        workspaceId = workspaceId,
+                        assessmentId = assessment.id.value,
+                        incidentId = incidentId,
+                    ),
+                )
+            }
+        }
     }
 
     override fun findings(workspaceId: WorkspaceId): List<Finding> =

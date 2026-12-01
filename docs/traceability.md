@@ -26,5 +26,13 @@
 | Firestore sync | Backend and Worker | Emulator rules; live Not Verified |
 | WorkManager retry | Worker/scheduler | Code present; device Not Verified |
 | Compose journey | MainActivity and feature screens | No UI/E2E evidence |
+| Emergency incident intake | `IncidentWorkflow`, Room incident repository/UI | Domain, Room, ViewModel unit-tested; device UI Not Verified |
+| Incident/assessment linkage | `IncidentAssessmentLinkEntity`, Room transaction | Room persistence unit-tested |
+| Dependency impact | `DependencyImpactWorkflow`, email deterministic proposals | Domain tests implemented; UI review persistence unit-tested |
+| Recovery alternatives | `RecoveryWorkflow`, user-entered alternatives | Domain validation and Room persistence implemented |
+| Contingency tasks | `ContingencyTaskWorkflow`, audit approvals | Domain lifecycle and Room persistence implemented |
+| Permanent registry | `ServiceRegistryWorkflow`, Room registry entities | Domain and persistence implemented |
+| Contingency preparation | `ContingencyPreparationWorkflow` | Domain prioritization and proposal validation implemented |
+| Readiness | `ReadinessWorkflow` | Evidence derivation and persistence implemented; live evidence Not Verified |
 
 See [limitations](limitations.md).

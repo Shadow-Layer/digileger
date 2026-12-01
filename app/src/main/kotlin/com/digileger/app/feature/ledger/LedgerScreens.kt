@@ -56,6 +56,8 @@ fun LedgerOverviewScreen(
     onOpenEntry: (RecordId) -> Unit,
     onAssess: () -> Unit,
     onContinuity: () -> Unit,
+    onReportIncident: () -> Unit,
+    onContinuityProgram: () -> Unit,
 ) {
     LedgerScaffold(state, viewModel) {
         LazyColumn(
@@ -76,6 +78,12 @@ fun LedgerOverviewScreen(
                     }
                     OutlinedButton(onClick = onContinuity, enabled = state.workspace != null) {
                         Text("Continuity reserve")
+                    }
+                    OutlinedButton(onClick = onReportIncident, enabled = state.workspace != null) {
+                        Text("Report a service disruption")
+                    }
+                    OutlinedButton(onClick = onContinuityProgram, enabled = state.workspace != null) {
+                        Text("Continuity registry and readiness")
                     }
                 }
             }

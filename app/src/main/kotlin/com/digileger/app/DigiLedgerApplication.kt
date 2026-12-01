@@ -7,6 +7,20 @@ import androidx.room.Room
 import com.digileger.app.data.local.MIGRATION_2_3
 import com.digileger.app.data.local.LocalDatabase
 import com.digileger.app.data.local.MIGRATION_1_2
+import com.digileger.app.data.local.MIGRATION_3_4
+import com.digileger.app.data.local.MIGRATION_4_5
+import com.digileger.app.data.local.MIGRATION_5_6
+import com.digileger.app.data.local.MIGRATION_6_7
+import com.digileger.app.data.local.MIGRATION_7_8
+import com.digileger.app.data.local.MIGRATION_8_9
+import com.digileger.app.data.local.MIGRATION_9_10
+import com.digileger.app.data.local.RoomIncidentRepository
+import com.digileger.app.data.local.RoomImpactProposalRepository
+import com.digileger.app.data.local.RoomRecoveryOptionRepository
+import com.digileger.app.data.local.RoomContingencyTaskRepository
+import com.digileger.app.data.local.RoomServiceRegistryRepository
+import com.digileger.app.data.local.RoomContingencyPreparationRepository
+import com.digileger.app.data.local.RoomReadinessRepository
 import com.digileger.app.data.local.RoomAssessmentRepository
 import com.digileger.app.data.local.RoomContinuityRepository
 import com.digileger.app.data.local.RoomLedgerRepository
@@ -18,7 +32,9 @@ import com.digileger.app.data.security.FirebaseWorkspaceAuthorization
 import com.digileger.app.data.sync.AndroidConnectivityMonitor
 import com.digileger.app.data.sync.FirestoreSynchronizationBackend
 import com.digileger.app.feature.assessment.AssessmentViewModelFactory
+import com.digileger.app.feature.incident.IncidentViewModelFactory
 import com.digileger.app.feature.continuity.ContinuityViewModelFactory
+import com.digileger.app.feature.continuity.ContinuityProgramViewModelFactory
 import com.digileger.app.feature.ledger.LedgerViewModelFactory
 import com.digileger.domain.ApprovalActorKind
 import com.digileger.domain.ApproverAuthorizer
@@ -44,10 +60,27 @@ class DigiLedgerApplication : Application() {
             applicationContext,
             LocalDatabase::class.java,
             "digileger.db",
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        ).addMigrations(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+        ).build()
     }
 
     val workspaceRepository by lazy { RoomWorkspaceRepository(database) }
+    val incidentRepository by lazy { RoomIncidentRepository(database) }
+    val impactProposalRepository by lazy { RoomImpactProposalRepository(database) }
+    val recoveryOptionRepository by lazy { RoomRecoveryOptionRepository(database) }
+    val contingencyTaskRepository by lazy { RoomContingencyTaskRepository(database) }
+    val serviceRegistryRepository by lazy { RoomServiceRegistryRepository(database) }
+    val contingencyPreparationRepository by lazy { RoomContingencyPreparationRepository(database) }
+    val readinessRepository by lazy { RoomReadinessRepository(database) }
     private val ledgerRepository by lazy { RoomLedgerRepository(database) }
     private val recommendationRepository by lazy { RoomRecommendationRepository(database) }
     val connectivityMonitor by lazy { AndroidConnectivityMonitor(applicationContext) }
@@ -99,6 +132,13 @@ class DigiLedgerApplication : Application() {
         )
     }
 
+    val incidentViewModelFactory by lazy {
+        IncidentViewModelFactory(
+            repository = incidentRepository,
+            impactRepository = impactProposalRepository,
+        )
+    }
+
     val continuityViewModelFactory by lazy {
         ContinuityViewModelFactory(
             repository = RoomContinuityRepository(database),
@@ -109,6 +149,16 @@ class DigiLedgerApplication : Application() {
                     connectivityManager.getNetworkCapabilities(activeNetwork)
                         ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
             },
+        )
+    }
+
+    val continuityProgramViewModelFactory by lazy {
+        ContinuityProgramViewModelFactory(
+            registry = serviceRegistryRepository,
+            tasks = contingencyTaskRepository,
+            readiness = readinessRepository,
+            impacts = impactProposalRepository,
+            recoveryOptions = recoveryOptionRepository,
         )
     }
 }

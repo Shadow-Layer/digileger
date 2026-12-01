@@ -11,13 +11,25 @@ import androidx.room.TypeConverters
         ContinuityRecordEntity::class,
         OutboxOperationEntity::class,
         ConflictEntity::class,
+        IncidentEntity::class,
         AssessmentEntity::class,
+        IncidentAssessmentLinkEntity::class,
         AssessmentFindingEntity::class,
         RecommendationEntity::class,
         ApprovalEntity::class,
+        ImpactProposalEntity::class,
+        RecoveryOptionEntity::class,
+        ContingencyTaskEntity::class,
+        ContingencyTaskApprovalEntity::class,
+        BusinessFunctionEntity::class,
+        RegisteredProcessEntity::class,
+        RegistryServiceEntity::class,
+        ServiceRelationshipEntity::class,
+        ContingencyPlanEntity::class,
+        ContingencyReadinessEntity::class,
     ],
-    version = 3,
-    exportSchema = false,
+    version = 10,
+    exportSchema = true,
 )
 @TypeConverters(LocalConverters::class)
 abstract class LocalDatabase : RoomDatabase() {
@@ -26,6 +38,8 @@ abstract class LocalDatabase : RoomDatabase() {
     abstract fun continuityRecordDao(): ContinuityRecordDao
     abstract fun outboxOperationDao(): OutboxOperationDao
     abstract fun conflictDao(): ConflictDao
+    abstract fun incidentDao(): IncidentDao
     abstract fun assessmentDao(): AssessmentDao
     abstract fun recommendationDao(): RecommendationDao
+    abstract fun continuityExtensionDao(): ContinuityExtensionDao
 }

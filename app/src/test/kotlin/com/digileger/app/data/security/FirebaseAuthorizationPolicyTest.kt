@@ -7,6 +7,27 @@ import org.junit.Test
 
 class FirebaseAuthorizationPolicyTest {
     @Test
+    fun configuredFirebaseSignedOutUserCanContinueLocallyButCannotUseCloud() {
+        val capabilities = resolveAccessCapabilities(firebaseConfigured = true, userId = null)
+        assertTrue(capabilities.localAccessAvailable)
+        assertFalse(capabilities.authenticatedCloudIdentityAvailable)
+    }
+
+    @Test
+    fun authenticatedIdentityDoesNotReplaceWorkspaceMembershipCheck() {
+        val capabilities = resolveAccessCapabilities(firebaseConfigured = true, userId = "user-1")
+        assertTrue(capabilities.authenticatedCloudIdentityAvailable)
+        assertFalse(WorkspaceAccessPolicy.canWriteAsMember(null))
+    }
+
+    @Test
+    fun localOnlyConfigurationKeepsCurrentLocalAccess() {
+        val capabilities = resolveAccessCapabilities(firebaseConfigured = false, userId = "ignored-user")
+        assertTrue(capabilities.localAccessAvailable)
+        assertFalse(capabilities.authenticatedCloudIdentityAvailable)
+    }
+
+    @Test
     fun missingFirebaseConfigurationKeepsLocalOnlyAccess() {
         assertEquals(
             AuthenticationGateState.LOCAL_ONLY,

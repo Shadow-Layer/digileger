@@ -29,6 +29,14 @@ conflict identities, and Firestore operation document IDs.
 | `Approval` | Immutable review decision | Human actor, target, workspace, timestamp |
 | `SyncConflict` | Preserved disagreement | Local/remote payload and single resolution |
 | `PendingOperation` | Outbox operation | Operation ID, workspace, sync state |
+| `Incident` | Reported service disruption | Workspace, report payload, proposed cause, timestamps |
+| `IncidentAssessmentLink` | Incident/assessment relationship | Workspace-scoped; one incident can have assessments |
+| `ImpactProposal` | Inferred or confirmed dependency impact | Workspace-scoped; reviewed as proposed/confirmed/rejected/edited |
+| `RecoveryOption` | Existing recovery or alternative/workaround | Structured requirements and verification steps |
+| `ContingencyTask` | Trackable approved-plan implementation task | Status, owner, evidence and verification requirements |
+| `RegistryService` / `BusinessFunction` / `RegisteredProcess` | Permanent dependency registry | Criticality and workspace-scoped relationships |
+| `ContingencyPreparationPlan` | Proactive contingency proposal | Failure scenario, priority, prerequisites and verification |
+| `ContingencyReadiness` | Evidence-based contingency status | Prerequisites, evidence, due date and responsible person |
 
 ## Provenance
 
@@ -71,12 +79,17 @@ persisted distinctly in current repositories.
 
 ## Persistence schema
 
-Room database version 3 contains workspaces, ledger records, continuity records,
-outbox operations, sync conflicts, assessments, assessment findings,
-recommendations, and approval records.
+Room database version 10 contains the IP-01 incident entities plus IP-02 impact
+proposals, IP-03 recovery options, IP-04 task and approval records, IP-05
+registry entities and relationships, IP-06 preparation plans, and IP-07
+readiness evidence.
 
 `MIGRATION_1_2` adds assessment/recommendation data. `MIGRATION_2_3` adds
 conflict resolution fields.
+`MIGRATION_3_4` adds workspace-scoped incident records and assessment links
+without rewriting existing v3 records.
+`MIGRATION_4_5` through `MIGRATION_9_10` add each continuity package
+preserving all prior Room data.
 
 ## Workspace isolation
 
