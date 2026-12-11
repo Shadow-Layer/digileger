@@ -1,7 +1,7 @@
 # Architecture Boundaries
 
 **Status:** Implemented architecture plus approved future boundaries
-**Last reconciled:** 2026-11-30
+**Last reconciled:** 2026-12-01
 
 For product scope, see [product.md](product.md). For synchronization behavior,
 see [offline-sync.md](offline-sync.md).
@@ -32,6 +32,21 @@ flowchart LR
   monitor, Firebase authorization, synchronization use case, and ViewModels.
 - `domain` owns canonical entities and workflows independent of Android SDK
   implementation types.
+
+## Emergency continuity packages
+
+IP-01 through IP-07 are implemented as local domain and Room workflows:
+
+- IP-01 incident intake and incident-to-assessment handoff.
+- IP-02 dependency-impact proposals.
+- IP-03 recovery options and alternatives.
+- IP-04 contingency-task lifecycle and approval.
+- IP-05 permanent registry services/functions/processes/relationships.
+- IP-06 contingency preparation plans.
+- IP-07 evidence-derived readiness.
+
+These packages do not create incident synchronization operations or live
+provider integrations.
 
 - `app` owns Android startup and Jetpack Compose presentation.
 - `app.data.local` implements local repository contracts with Room/SQLite.

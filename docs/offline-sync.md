@@ -1,6 +1,7 @@
 # Offline-First and Synchronization
 
 **Status:** Implemented local behavior with live synchronization unverified
+**Last reconciled:** 2026-12-01
 
 ## Local data authority
 
@@ -18,6 +19,10 @@ behavior.
 - Assessment and recommendation records persist locally.
 - Approved continuity procedures and approved/confirmed operational records stay in Room.
 - Continuity updates require an approved, confirmed workspace record and are persisted as outbox operations.
+- IP-01 incidents, IP-02 impacts, IP-03 recovery options, IP-04 tasks,
+  IP-05 registry records, IP-06 preparation plans, and IP-07 readiness records
+  persist in Room. They do not create incident or continuity-program
+  synchronization operations in the current implementation.
 
 ## Continuity lifecycle
 

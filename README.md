@@ -52,6 +52,16 @@ see [acceptance evidence](docs/acceptance/reconciled-mvp-evidence.md) and
 - Live Firebase, Copilot, Android UI, and provider-status verification remain
   outside current evidence.
 
+## IP-02 through IP-07 continuity extensions
+
+- Dependency impacts, recovery alternatives, contingency tasks, permanent
+  registry records, contingency preparation, and evidence readiness are
+  implemented as local domain and Room workflows.
+- These proposals remain separate from approved business records until human
+  review.
+- Cloud incident synchronization, live provider status, Copilot runtime,
+  external recovery actions, and device UI remain outside current evidence.
+
 ## Quick start
 
 ```shell

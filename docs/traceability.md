@@ -1,6 +1,7 @@
 # Requirements Traceability
 
 **Status:** Reconciled implementation and evidence index
+**Last reconciled:** 2026-12-01
 
 | Requirement | Implementation | Verification |
 |---|---|---|

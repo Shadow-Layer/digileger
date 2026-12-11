@@ -1,5 +1,19 @@
 # Reconciled MVP Acceptance Evidence
 
+**Status:** Historical evidence plus 2026-12-01 rerun status
+
+## 2026-12-01 rerun
+
+- `npm run test:rules` passed all 7 Firestore rules tests.
+- The rerun environment exposed OpenJDK 25.0.4.1 only. Gradle 8.11.1 and
+  Kotlin 2.0.21 failed during Kotlin DSL evaluation with
+  `IllegalArgumentException: 25.0.4.1`, so no current Gradle unit test or build
+  result is claimed from this rerun.
+- `app/google-services.json` was absent; no live Firebase project or App Check
+  verification was attempted.
+- Source and test inventory show local incident and continuity packages, but
+  UI/device execution and live provider/runtime verification remain Not Verified.
+
 ## Fictional Outlook disruption demonstration
 
 The bounded scenario uses the fictional Northstar Design workspace and a
@@ -28,6 +42,10 @@ delivery. The backend acknowledgement is simulated. No infrastructure or
 Microsoft 365 configuration is changed.
 
 ## Evidence index
+
+The following figures are from the historical pre-IP-01/IP-02–IP-07 acceptance
+run. They must not be read as a 2026-12-01 rerun total or as coverage of the
+continuity-extension packages.
 
 The final automated run passed **43 app tests and 30 domain tests**, both
 debug and release lint tasks, and debug and release builds. Firestore emulator

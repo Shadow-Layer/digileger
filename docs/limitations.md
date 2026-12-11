@@ -1,9 +1,14 @@
 # Limitations and Outstanding Work
 
 **Status:** Open risks and verification gaps
-**Last reconciled:** 2026-11-30
+**Last reconciled:** 2026-12-01
 
 ## Known limitations
+
+- The 2026-12-01 rerun environment exposes only OpenJDK 25.0.4.1. Gradle
+  8.11.1/Kotlin 2.0.21 failed while parsing Java 25, so current unit tests and
+  assemblies were not rerun successfully.
+- JDK 21 and JDK 17 setup remains to be verified on the developer machine.
 
 - IP-01 incident intake is implemented and unit-tested, but its Compose journey
   has not been demonstrated on an Android emulator or physical device.

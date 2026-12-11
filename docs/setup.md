@@ -1,7 +1,7 @@
 # Development setup
 
 **Status:** Current repository setup
-**Last reconciled:** 2026-11-30
+**Last reconciled:** 2026-12-01
 
 ## Repository modules
 
@@ -12,7 +12,8 @@
 
 ## Requirements
 
-- JDK for Gradle. `domain` uses JVM toolchain 21. Android app source and bytecode compatibility are Java 17. JDK 21 is suitable for the domain toolchain and JDK 17-compatible Android compilation; use JDK 17 or 21 if installed and compatible with the wrapper.
+- JDK for Gradle. `domain` uses JVM toolchain 21. Android app source and bytecode compatibility are Java 17.
+- The repository's original development target is JDK 21. The rerun environment exposes OpenJDK 25.0.4.1 and Gradle 8.11.1/Kotlin 2.0.21 currently fail while evaluating Kotlin DSL with `IllegalArgumentException: 25.0.4.1`. Do not interpret this as a successful build; install or select JDK 21/17 as supported by the local toolchain before rerunning Gradle.
 - The repository's Gradle wrapper is Gradle 8.11.1.
 - Android Studio with Android SDK Platform 35 and Android SDK Build-Tools
   installed. Set `ANDROID_HOME` or `ANDROID_SDK_ROOT` to the SDK location, or

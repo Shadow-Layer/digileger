@@ -1,6 +1,7 @@
 # Security and Privacy
 
 **Status:** Implemented controls and validation boundaries
+**Last reconciled:** 2026-12-01
 
 ## Authentication
 
@@ -9,6 +10,11 @@ authentication. Account creation or sign-in does not grant workspace access.
 Without Firebase, the app is local-only.
 
 Live Firebase Authentication is Not Verified.
+
+When Firebase is configured but no account is signed in, IP-01 explicitly
+allows Continue Locally. Local workspace creation and incident/continuity
+workflows remain available. Sign-in is optional for local operation, and
+cloud synchronization is never implied to be authorized by local-human identity.
 
 IP-01 permits local navigation and Room incident capture while Firebase is
 configured but signed out. This is local-device access, not cloud access.

@@ -2,6 +2,7 @@
 
 **Status:** Approved reconciled MVP baseline
 **Baseline approval:** 2026-11-25
+**Rerun reconciliation:** 2026-12-01
 **Controlling specification:** [Reconciled MVP Baseline](superpowers/specs/2026-11-25-reconciled-mvp-baseline.md)
 
 ## Overview
@@ -92,6 +93,14 @@ or other service disruption, preserve unknown and skipped answers, and hand the
 saved incident into an impact assessment. Provider names are user-entered and
 provider-neutral. The incident cause is a proposed, unverified rule-based
 assessment, not a confirmed diagnosis or provider-status result.
+
+## IP-02 through IP-07 continuity extensions
+
+The implementation extends the local incident baseline with deterministic
+dependency impacts, recovery options, task tracking, a permanent registry,
+contingency plans, and evidence-derived readiness. These are local proposals
+and records requiring applicable human review. They do not create live provider
+integrations or external recovery actions.
 
 The MVP excludes autonomous infrastructure modification or recovery;
 DNS/certificate/server/cloud changes; live Microsoft Graph or payment-platform

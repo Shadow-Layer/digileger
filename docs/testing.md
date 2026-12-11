@@ -1,11 +1,21 @@
 # Testing and Quality Assurance
 
 **Status:** Existing evidence and known gaps
+**Last reconciled:** 2026-12-01
 
 Existing evidence is summarized in
 [Reconciled MVP Acceptance Evidence](acceptance/reconciled-mvp-evidence.md).
 
 ## Executed evidence
+
+### 2026-12-01 rerun evidence
+
+- Firestore emulator rules passed 7/7 using `npm run test:rules`.
+- The environment exposed OpenJDK 25.0.4.1. Gradle 8.11.1/Kotlin 2.0.21 failed
+  while parsing Java 25 in Kotlin DSL evaluation, so unit tests and assemblies
+  were not rerun successfully.
+- `google-services.json` was absent, so no live Firebase project test was run.
+- The rerun did not assemble or execute Android UI/device tests.
 
 ### IP-01 session evidence
 
